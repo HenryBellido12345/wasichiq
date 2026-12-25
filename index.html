@@ -518,6 +518,13 @@
   </div>
   <button type="button" id="homeHab" data-go="empresa" style="display:block;width:100%;text-align:left;border:0;background:none;padding:0;margin:0 0 14px;cursor:pointer;font:inherit"></button>
   <div class="modgrid">
+    <button type="button" class="modcard" data-go="empresa" style="border-top-color:var(--slate)">
+      <span class="eyebrow" style="color:var(--slate)">Módulo ⑤ · Etapa 0</span>
+      <span class="mt">Empresa habilitada y documentos</span>
+      <span class="md">Primero lo primero: si la empresa puede postular (RUC, RNP, sanciones) y sus documentos con vencimiento y enlace.</span>
+      <span class="mstats"><span class="mstat"><span>Estado</span><b id="h_hab">—</b></span><span class="mstat"><span>Documentos</span><b id="h_ed">0</b></span><span class="mstat"><span>Vencidos o por vencer</span><b id="h_ev" style="color:var(--red)">0</b></span><span class="mstat" style="display:none"><span>Sin enlace</span><b id="h_es" style="color:var(--gold)">0</b></span></span>
+      <span class="mgo" style="background:var(--slate)">Entrar</span>
+    </button>
     <button type="button" class="modcard" data-go="licitaciones">
       <span class="eyebrow">Módulo ①</span>
       <span class="mt">Licitaciones</span>
@@ -545,13 +552,6 @@
       <span class="md">Empresas con las que se puede formar consorcio y empresas que compiten en los mismos procesos, con su historial.</span>
       <span class="mstats"><span class="mstat"><span>Socios posibles</span><b id="h_ms">0</b></span><span class="mstat"><span>Competidores</span><b id="h_mc">0</b></span><span class="mstat"><span>Procesos registrados</span><b id="h_mh">0</b></span></span>
       <span class="mgo" style="background:var(--purple)">Entrar</span>
-    </button>
-    <button type="button" class="modcard" data-go="empresa" style="border-top-color:var(--slate)">
-      <span class="eyebrow" style="color:var(--slate)">Módulo ⑤ · Etapa 0</span>
-      <span class="mt">Empresa habilitada y documentos</span>
-      <span class="md">Datos legales del postor y documentos de la empresa (constitución, RUC, vigencia de poder, RNP…) con su vencimiento y enlace.</span>
-      <span class="mstats"><span class="mstat"><span>Estado</span><b id="h_hab">—</b></span><span class="mstat"><span>Documentos</span><b id="h_ed">0</b></span><span class="mstat"><span>Vencidos o por vencer</span><b id="h_ev" style="color:var(--red)">0</b></span><span class="mstat"><span>Sin enlace</span><b id="h_es" style="color:var(--gold)">0</b></span></span>
-      <span class="mgo" style="background:var(--slate)">Entrar</span>
     </button>
   </div>
   <div class="panel"><div class="panel-h">Próximos vencimientos · 14 días</div><div class="panel-b" id="homeVenc"></div></div>
