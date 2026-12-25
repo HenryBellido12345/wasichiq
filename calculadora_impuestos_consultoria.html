@@ -300,6 +300,24 @@
   /* ---------- Inicio (módulos) y módulo ② Experiencia ---------- */
   .modhead{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;
     border-bottom:2px solid var(--ink);padding-bottom:14px;margin-bottom:22px}
+  .dash-h{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:4px 0 8px}
+  .stg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px}
+  @media(max-width:900px){.stg{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .stc{background:var(--card);border:1px solid var(--hair);border-left:4px solid var(--hair);border-radius:12px;padding:11px 13px;text-align:left;cursor:pointer;font:inherit;color:var(--ink);box-shadow:var(--shadow);display:flex;flex-direction:column;gap:3px;min-height:104px}
+  .stc:hover{transform:translateY(-1px)}
+  .stc .sl1{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .stc .sv{font-family:'IBM Plex Mono',monospace;font-size:19px;font-weight:700;line-height:1.2}
+  .stc .ss{font-size:12px;color:var(--muted);line-height:1.35}
+  .yr{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:18px}
+  @media(max-width:900px){.yr{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .yr div{background:var(--card);border:1px solid var(--hair);border-radius:10px;padding:9px 12px}
+  .yr span{display:block;font-size:11.5px;color:var(--muted)} .yr b{font-family:'IBM Plex Mono',monospace;font-size:15px}
+  .att{display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px dotted var(--hair);font-size:13px}
+  .att:last-child{border-bottom:none}
+  .att .ad{width:9px;height:9px;border-radius:50%;flex:0 0 9px}
+  .att .am{font-size:11px;font-weight:700;border-radius:5px;padding:2px 7px;background:#EEF1F0;white-space:nowrap}
+  .att span.at{flex:1}
+  .att button{border:0;background:none;color:var(--inst);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap}
   .modgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:22px}
   @media(max-width:760px){.modgrid{grid-template-columns:1fr}}
   .modcard{appearance:none;text-align:left;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--hair);
@@ -518,6 +536,12 @@
     <div class="toolbar"><button class="tbtn" type="button" data-logout>⎋ Salir</button></div>
   </div>
   <button type="button" id="homeHab" data-go="empresa" style="display:block;width:100%;text-align:left;border:0;background:none;padding:0;margin:0 0 14px;cursor:pointer;font:inherit"></button>
+  <div class="dash-h">Lo resaltante de cada etapa</div>
+  <div class="stg" id="dStg"></div>
+  <div class="panel"><div class="panel-h">Requiere atención</div><div class="panel-b" id="dAtt"></div></div>
+  <div class="dash-h" id="dYrH">El año en números</div>
+  <div class="yr" id="dYr"></div>
+  <div class="dash-h">Módulos</div>
   <div class="modgrid">
     <button type="button" class="modcard" data-go="empresa" style="border-top-color:var(--slate)">
       <span class="eyebrow" style="color:var(--slate)">Módulo 1 · Etapa 0</span>
@@ -2275,6 +2299,54 @@ function habilChip(p){
     : '<span class="chip" style="background:var(--red-soft);color:var(--red)">Habilitación vencida el '+fdl(h)+'</span>';
 }
 
+
+/* ---------- Tablero de la empresa (Inicio): lo resaltante de cada etapa ---------- */
+function renderDash(){ const box=el('dStg'); if(!box) return;
+  const F=v=>f.format(v), hoy=today(), C={v:'var(--green)',a:'var(--gold)',r:'var(--red)',n:'var(--hair)'};
+  /* datos por etapa */
+  const hv=habVerdict();
+  const acred=exp.contratos.filter(c=>c.enlace&&c.enlaceContrato).reduce((a,c)=>a+(+c.monto||0)*partOf(c),0), expPend=exp.contratos.filter(c=>!c.enlace||!c.enlaceContrato).length;
+  const act=lic.procesos.filter(p=>ACTIVAS.includes(p.etapa)), cierran=act.filter(p=>{const d=diasA(p);return d!==null&&d>=0&&d<=7;});
+  const prep=lic.procesos.filter(p=>p.etapa==='preparacion').length, pres=lic.procesos.filter(p=>p.etapa==='presentada').length, gan=lic.procesos.filter(p=>p.etapa==='ganada').length, perd=lic.procesos.filter(p=>p.etapa==='perdida').length;
+  let enCurso=0, vencE=0, proxE=0, conf=0, totE=0;
+  state.consultancies.forEach(c=>{ let abierta=false; c.entregables.forEach(e=>{ totE++; const st=entStatus(e,c.contrato&&c.contrato.inicio);
+    if(st.k==='vencido') vencE++; if(st.k==='porvencer') proxE++; if(st.k==='ok'||st.k==='tarde') conf++; else abierta=true; }); if(abierta) enCurso++; });
+  const enExp=state.consultancies.filter(gestionLista).length;
+  const T=factTotales(), r=compute(), mes=MESES[hoy.getMonth()], mo=r.months[mes]||{deb:0,cre:0,ing:0,ret:0};
+  const igvMes=Math.max(0,mo.deb-mo.cre), rentaMes=mo.ing*r.p.renta, impMes=igvMes+rentaMes+(mo.ret||0);
+  const tile=(st,lbl,val,sub,col,go)=>`<button type="button" class="stc" data-go="${go}" style="border-left-color:${col}"><span class="sl1">${st} · ${lbl}</span><span class="sv" style="color:${col===C.n?'var(--ink)':col}">${val}</span><span class="ss">${sub}</span></button>`;
+  box.innerHTML=[
+    tile('0','Habilitación',esc(hv.t),hv.k==='verde'?'RUC, RNP y documentos en regla':esc(hv.R.filter(x=>x.e!=='verde').map(x=>x.req).slice(0,3).join(' · ')),{verde:C.v,amar:C.a,rojo:C.r}[hv.k],'empresa'),
+    tile('1','Capacidad',F(acred),`experiencia acreditable · ${exp.contratos.length} contrato(s)${expPend?` · ${expPend} sin contrato o conformidad`:''} · ${exp.profesionales.length} profesional(es)`,expPend?C.a:(acred>0?C.v:C.n),'experiencia'),
+    tile('2','Oportunidades',act.length+' activa(s)',`${cierran.length} cierran en 7 días · ${(lic.interesantes||[]).length} marcada(s) ★`,cierran.length?C.a:C.n,'licitaciones'),
+    tile('3','Ofertas',prep+' en preparación',`${pres} presentada(s) · ${gan} ganada(s) · ${perd} perdida(s)`,prep?C.a:C.n,'licitaciones'),
+    tile('5','Ejecución',enCurso+' en curso',`${vencE} entregable(s) vencido(s) · ${proxE} vencen en 7 días`,vencE?C.r:(proxE?C.a:C.n),'gestion'),
+    tile('6','Cierre',conf+' de '+totE+' conformes',`${enExp} consultoría(s) ya pasaron a ② Experiencia`,C.n,'gestion'),
+    tile('7','Dinero · por cobrar',F(T.pendCta+T.pendDet),`${F(T.porFac)} por facturar${T.venc60?` · <b style="color:var(--red)">${F(T.venc60)} con más de 60 días</b>`:''} · detracciones ${F(T.detSaldo)}`,T.venc60?C.r:((T.porFac||T.pendCta)?C.a:C.n),'gestion'),
+    tile('8','Impuestos de '+mes,F(impMes),`IGV ${F(igvMes)} · renta a cuenta ${F(rentaMes)}${mo.ret?' · ret. 4ta '+F(mo.ret):''}`,impMes?C.a:C.n,'gestion')
+  ].join('');
+  /* requiere atención */
+  const it=[], add=(nivel,mod,txt,go,id)=>it.push({nivel,mod,txt,go,id});
+  if(hv.k==='rojo') add(2,'①','Empresa no habilitada: '+hv.rojo.map(x=>x.req).join(', '),'empresa');
+  emp.docs.forEach(x=>{ const st=docEstado(x); if(st.k==='venc') add(2,'①',(x.nombre||x.tipo)+' vencido','empresa'); else if(st.k==='pronto') add(1,'①',(x.nombre||x.tipo)+': '+st.txt.toLowerCase(),'empresa'); });
+  cierran.forEach(p=>{ const d=diasA(p); add(d<=2?2:1,'③','Presentación de oferta '+(d===0?'hoy':'en '+d+' d')+': '+(p.nomenclatura||p.objeto||'convocatoria'),'lic',p.id); });
+  state.consultancies.forEach(c=>c.entregables.forEach(e=>{ const st=entStatus(e,c.contrato&&c.contrato.inicio);
+    if(st.k==='vencido') add(2,'④',(e.desc||'Entregable')+' · '+(c.nombre||'consultoría')+': '+st.txt.toLowerCase(),'gestion');
+    else if(st.k==='porvencer') add(1,'④',(e.desc||'Entregable')+' · '+(c.nombre||'consultoría')+': '+st.txt.toLowerCase(),'gestion');
+    const fi=factInfo(c,e);
+    if(e.facturado&&fi.pend>=1&&fi.dias>60) add(2,'④','Factura '+(e.nroFactura||'')+' de '+(c.nombre||'consultoría')+' sin cobrar hace '+fi.dias+' días ('+F(fi.pend)+')','gestion');
+    else if(e.facturado&&fi.pend>=1&&fi.dias>30) add(1,'④','Factura '+(e.nroFactura||'')+' de '+(c.nombre||'consultoría')+' sin cobrar hace '+fi.dias+' días','gestion');
+    if(!e.facturado&&e.conformidad&&fi.v>0) add(1,'④','Facturar '+(e.desc||'entregable')+' · '+(c.nombre||'consultoría')+' ('+F(fi.v)+')','gestion'); }));
+  exp.profesionales.forEach(p=>{ const d=parseD(p.habilHasta); if(d&&d<hoy) add(1,'②','Habilitación vencida: '+(p.nombre||'profesional'),'experiencia'); });
+  it.sort((a,b)=>b.nivel-a.nivel);
+  el('dAtt').innerHTML=it.length?it.slice(0,10).map(x=>`<div class="att"><span class="ad" style="background:${x.nivel===2?'var(--red)':'var(--gold)'}"></span><span class="am">${x.mod}</span><span class="at">${esc(x.txt)}</span><button type="button" data-hgo="${x.go}" ${x.id?`data-id="${esc(x.id)}"`:''}>Ver →</button></div>`).join('')+(it.length>10?`<div class="sub" style="font-size:12px;margin-top:6px">y ${it.length-10} más</div>`:'')
+    :'<div class="xempty" style="padding:6px">Nada urgente. Todo al día.</div>';
+  /* año */
+  let fact=0,cob=0; state.consultancies.forEach(c=>c.entregables.forEach(e=>{ if(!e.facturado) return; const i=factInfo(c,e); fact+=i.v; cob+=i.v-i.pend; }));
+  el('dYrH').textContent='El año en números · '+hoy.getFullYear();
+  el('dYr').innerHTML=`<div><span>Facturado (con IGV)</span><b>${F(fact)}</b></div><div><span>Cobrado</span><b>${F(cob)}</b></div><div><span>Costos (sin IGV)</span><b>${F(r.egrT)}</b></div><div><span title="Sobre todos los contratos del año, después de impuestos">Utilidad estimada del año</span><b style="color:${r.util>=0?'var(--green)':'var(--red)'}">${F(r.util)}</b></div><div><span>Experiencia acreditable</span><b>${F(acred)}</b></div>`;
+}
+
 /* ---------- Render ---------- */
 function renderHome(){
   const s=authGet()||{};
@@ -2298,6 +2370,7 @@ function renderHome(){
   el('h_gv').textContent=venc;
   renderVenc();
   el('h_gp').textContent=f.format(porCob);
+  try{ renderDash(); }catch(e){ console.error('tablero',e); }
 }
 function fillLists(){
   const espSet=new Set(ESPECIALIDADES);
