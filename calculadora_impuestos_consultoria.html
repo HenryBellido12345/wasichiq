@@ -297,7 +297,7 @@
 #cfgPanel{display:none;margin-top:18px;padding-top:18px;border-top:1px solid var(--hair);}
 #cfgPanel p{font-size:13px;color:var(--muted);margin:0 0 10px;}
 
-  /* ---------- Inicio (módulos) y módulo ② Experiencia ---------- */
+  /* ---------- Inicio (módulos) y módulo ③ Experiencia ---------- */
   .modhead{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;
     border-bottom:2px solid var(--ink);padding-bottom:14px;margin-bottom:22px}
   .modgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:22px}
@@ -520,35 +520,35 @@
   <button type="button" id="homeHab" data-go="empresa" style="display:block;width:100%;text-align:left;border:0;background:none;padding:0;margin:0 0 14px;cursor:pointer;font:inherit"></button>
   <div class="modgrid">
     <button type="button" class="modcard" data-go="empresa" style="border-top-color:var(--slate)">
-      <span class="eyebrow" style="color:var(--slate)">Módulo 5 · Etapa 0</span>
+      <span class="eyebrow" style="color:var(--slate)">Módulo 1 · Etapa 0</span>
       <span class="mt">Documentos Empresariales</span>
       <span class="md">Primero lo primero: si la empresa puede postular (RUC, RNP, sanciones) y sus documentos con vencimiento y enlace.</span>
       <span class="mstats"><span class="mstat"><span>Estado</span><b id="h_hab">—</b></span><span class="mstat"><span>Documentos</span><b id="h_ed">0</b></span><span class="mstat"><span>Vencidos o por vencer</span><b id="h_ev" style="color:var(--red)">0</b></span><span class="mstat" style="display:none"><span>Sin enlace</span><b id="h_es" style="color:var(--gold)">0</b></span></span>
       <span class="mgo" style="background:var(--slate)">Entrar</span>
     </button>
     <button type="button" class="modcard" data-go="licitaciones">
-      <span class="eyebrow">Módulo 1</span>
+      <span class="eyebrow">Módulo 2</span>
       <span class="mt">Licitaciones</span>
       <span class="md">Convocatorias, requisitos de las bases y dictamen de a cuáles conviene postular, con su seguimiento hasta el resultado.</span>
       <span class="mstats"><span class="mstat"><span>Activas</span><b id="h_la">0</b></span><span class="mstat"><span>Cierran en 7 días</span><b id="h_l7" style="color:var(--red)">0</b></span><span class="mstat"><span>Ganadas</span><b id="h_lg">0</b></span></span>
       <span class="mgo" style="background:var(--inst)">Entrar</span>
     </button>
     <button type="button" class="modcard" data-go="experiencia" style="border-top-color:var(--green)">
-      <span class="eyebrow" style="color:var(--green)">Módulo 2</span>
+      <span class="eyebrow" style="color:var(--green)">Módulo 3</span>
       <span class="mt">Experiencia</span>
       <span class="md">Base de datos de los contratos de la empresa y de los profesionales. Aquí se carga y se mantiene la información.</span>
       <span class="mstats"><span class="mstat"><span>Contratos</span><b id="h_xc">0</b></span><span class="mstat"><span>Profesionales</span><b id="h_xp">0</b></span><span class="mstat"><span>Por completar</span><b id="h_xi" style="color:var(--gold)">0</b></span></span>
       <span class="mgo" style="background:var(--green)">Entrar</span>
     </button>
     <button type="button" class="modcard" data-go="gestion" style="border-top-color:var(--gold)">
-      <span class="eyebrow" style="color:var(--gold)">Módulo 3</span>
+      <span class="eyebrow" style="color:var(--gold)">Módulo 4</span>
       <span class="mt">Gestión de consultorías</span>
       <span class="md">Contratos ganados: plazos, entregables, observaciones, cobros e impuestos.</span>
       <span class="mstats"><span class="mstat"><span>Consultorías</span><b id="h_gc">0</b></span><span class="mstat"><span>Entregables vencidos</span><b id="h_gv" style="color:var(--red)">0</b></span><span class="mstat"><span>Por cobrar</span><b id="h_gp">S/ 0.00</b></span></span>
       <span class="mgo" style="background:var(--gold)">Entrar</span>
     </button>
     <button type="button" class="modcard" data-go="socios" style="border-top-color:var(--purple)">
-      <span class="eyebrow" style="color:var(--purple)">Módulo 4</span>
+      <span class="eyebrow" style="color:var(--purple)">Módulo 5</span>
       <span class="mt">Socios y competencia</span>
       <span class="md">Empresas con las que se puede formar consorcio y empresas que compiten en los mismos procesos, con su historial.</span>
       <span class="mstats"><span class="mstat"><span>Socios posibles</span><b id="h_ms">0</b></span><span class="mstat"><span>Competidores</span><b id="h_mc">0</b></span><span class="mstat"><span>Procesos registrados</span><b id="h_mh">0</b></span></span>
@@ -557,24 +557,24 @@
   </div>
   <div class="panel"><div class="panel-h">Próximos vencimientos · 14 días</div><div class="panel-b" id="homeVenc"></div></div>
   <div class="flow" aria-label="Cómo se conectan los módulos">
-    <span class="fb" style="border-left:4px solid var(--green)">② Experiencia</span><span>alimenta la evaluación de</span><span aria-hidden="true">→</span>
-    <span class="fb" style="border-left:4px solid var(--inst)">① Licitaciones</span><span>botón «Ganada»</span><span aria-hidden="true">→</span>
-    <span class="fb" style="border-left:4px solid var(--gold)">③ Gestión</span><span>botón «Traer desde Gestión»</span><span aria-hidden="true">→</span>
-    <span class="fb" style="border-left:4px solid var(--green)">② Experiencia</span>
+    <span class="fb" style="border-left:4px solid var(--green)">③ Experiencia</span><span>alimenta la evaluación de</span><span aria-hidden="true">→</span>
+    <span class="fb" style="border-left:4px solid var(--inst)">② Licitaciones</span><span>botón «Ganada»</span><span aria-hidden="true">→</span>
+    <span class="fb" style="border-left:4px solid var(--gold)">④ Gestión</span><span>botón «Traer desde Gestión»</span><span aria-hidden="true">→</span>
+    <span class="fb" style="border-left:4px solid var(--green)">③ Experiencia</span>
     <span style="flex-basis:100%;height:0"></span>
-    <span class="fb" style="border-left:4px solid var(--purple)">④ Socios y competencia</span><span>sugiere socios y anticipa a la competencia en</span><span aria-hidden="true">→</span>
-    <span class="fb" style="border-left:4px solid var(--inst)">① Licitaciones</span>
+    <span class="fb" style="border-left:4px solid var(--purple)">⑤ Socios y competencia</span><span>sugiere socios y anticipa a la competencia en</span><span aria-hidden="true">→</span>
+    <span class="fb" style="border-left:4px solid var(--inst)">② Licitaciones</span>
     <span style="flex-basis:100%;height:0"></span>
-    <span class="fb" style="border-left:4px solid var(--slate)">⑤ Documentos de la empresa</span><span>completa la lista de documentos y los anexos en Word de</span><span aria-hidden="true">→</span>
-    <span class="fb" style="border-left:4px solid var(--inst)">① Licitaciones</span>
+    <span class="fb" style="border-left:4px solid var(--slate)">① Documentos Empresariales</span><span>completa la lista de documentos y los anexos en Word de</span><span aria-hidden="true">→</span>
+    <span class="fb" style="border-left:4px solid var(--inst)">② Licitaciones</span>
   </div>
 </div>
 
-<!-- ===== Módulo ② Experiencia ===== -->
+<!-- ===== Módulo ③ Experiencia ===== -->
 <div class="wrap hidden" id="modExp">
   <div class="modhead">
     <div class="htitle">
-      <div class="eyebrow" style="color:var(--green)">Wasichiq · Módulo 2 Experiencia</div>
+      <div class="eyebrow" style="color:var(--green)">Wasichiq · Módulo 3 Experiencia</div>
       <h1>Experiencia de la empresa y de los profesionales</h1>
       <p class="sub">Base de datos que consultará el módulo de Licitaciones para evaluar cada convocatoria.</p>
     </div>
@@ -593,7 +593,7 @@
   <section id="xp-e" role="tabpanel" aria-labelledby="xtab-e">
     <div class="exportbar">
       <button class="addbtn" type="button" data-xact="addC">+ Agregar contrato</button>
-      <button class="tbtn" type="button" data-xact="fromG">Revisar ③ Gestión</button>
+      <button class="tbtn" type="button" data-xact="fromG">Revisar ④ Gestión</button>
       <label class="exp-lbl" for="xq" style="margin-left:auto">Buscar</label>
       <input class="txt" id="xq" type="search" placeholder="Entidad, objeto o especialidad" style="width:240px">
     </div>
@@ -629,13 +629,13 @@
   <datalist id="dl-esp"></datalist><datalist id="dl-tipo"></datalist><datalist id="dl-cargo"></datalist><datalist id="dl-colegio"></datalist>
 </div>
 
-<!-- ===== Módulo ① Licitaciones ===== -->
+<!-- ===== Módulo ② Licitaciones ===== -->
 <div class="wrap hidden" id="modLic">
   <div class="modhead">
     <div class="htitle">
-      <div class="eyebrow">Wasichiq · Módulo 1 Licitaciones</div>
+      <div class="eyebrow">Wasichiq · Módulo 2 Licitaciones</div>
       <h1>Licitaciones</h1>
-      <p class="sub">Convocatorias con sus requisitos y el dictamen calculado contra ② Experiencia y ④ Socios y competencia.</p>
+      <p class="sub">Convocatorias con sus requisitos y el dictamen calculado contra ③ Experiencia y ⑤ Socios y competencia.</p>
     </div>
     <div class="toolbar">
       <span id="licStatus" class="savestatus"></span>
@@ -669,11 +669,11 @@
   <div id="lDet" class="hidden"></div>
 </div>
 
-<!-- ===== Módulo ④ Socios y competencia ===== -->
+<!-- ===== Módulo ⑤ Socios y competencia ===== -->
 <div class="wrap hidden" id="modMkt">
   <div class="modhead">
     <div class="htitle">
-      <div class="eyebrow" style="color:var(--purple)">Wasichiq · Módulo 4 Socios y competencia</div>
+      <div class="eyebrow" style="color:var(--purple)">Wasichiq · Módulo 5 Socios y competencia</div>
       <h1>Socios y competencia</h1>
       <p class="sub">Empresas con las que se puede formar consorcio y empresas contra las que se compite. Licitaciones usará esta información para sugerir socios.</p>
     </div>
@@ -697,11 +697,11 @@
   </div>
 </div>
 
-<!-- ===== Módulo ⑤ Documentos de la empresa ===== -->
+<!-- ===== Módulo ① Documentos Empresariales ===== -->
 <div class="wrap hidden" id="modEmp">
   <div class="modhead">
     <div class="htitle">
-      <div class="eyebrow" style="color:var(--slate)">Wasichiq · Módulo 5 · Etapa 0 del ciclo</div>
+      <div class="eyebrow" style="color:var(--slate)">Wasichiq · Módulo 1 · Etapa 0 del ciclo</div>
       <h1>Documentos Empresariales</h1>
       <p class="sub">Datos legales del postor y documentos que suelen pedir las bases o la firma del contrato. Cada documento guarda su archivo (PDF o imagen) en la nube de la empresa, con su fecha de vencimiento.</p>
     </div>
@@ -731,7 +731,7 @@
 <div class="wrap" id="modGestion">
   <header class="top">
     <div class="htitle">
-      <div class="eyebrow">Wasichiq · Módulo 3 Gestión de consultorías</div>
+      <div class="eyebrow">Wasichiq · Módulo 4 Gestión de consultorías</div>
       <input id="empNombre" class="emp-name" value="Wasichiq Consultores en Ingeniería E.I.R.L." aria-label="Nombre de la empresa">
       <p class="sub">Ingresos, egresos e impuestos · RUC <input id="empRuc" class="emp-ruc num" placeholder="———————————" aria-label="RUC"></p>
     </div>
@@ -1263,7 +1263,7 @@ function renderC(){
         <span class="csum"><span>Ing. neto <b id="ci_${ci}">—</b></span><span>Costo neto <b id="ck_${ci}">—</b></span><span title="IGV de compras recuperable como crédito fiscal">IGV créd. <b id="cg_${ci}">—</b></span><span>Margen <b class="pos" id="cm_${ci}">—</b></span></span>
         <button class="del" data-act="delC" data-c="${ci}" title="Eliminar consultoría">×</button>
       </div>
-      <div class="sub" style="font-size:11.5px;padding:4px 14px 0">${gestionLista(c)?'<span style="color:var(--green);font-weight:600">✓ En ② Experiencia</span> · todos los entregables tienen conformidad':'Pasará sola a ② Experiencia cuando todos sus entregables tengan fecha de conformidad'}</div>
+      <div class="sub" style="font-size:11.5px;padding:4px 14px 0">${gestionLista(c)?'<span style="color:var(--green);font-weight:600">✓ En ③ Experiencia</span> · todos los entregables tienen conformidad':'Pasará sola a ③ Experiencia cuando todos sus entregables tengan fecha de conformidad'}</div>
       <div class="ccard-b">
         <div class="cmeta" style="border-bottom:1px dotted var(--hair);margin-bottom:10px;padding-bottom:10px">
           <div class="mf"><label>Contrato N°</label><input class="cnum" data-c="${ci}" data-f="contrato.numero" value="${esc(ct.numero||'')}" placeholder="—"></div>
@@ -2135,7 +2135,7 @@ el('btnCsv').addEventListener('click',exportCSV);
 el('btnPdf').addEventListener('click',exportPDF);
 
 /* =====================================================================
-   Navegación entre módulos y módulo ② Experiencia
+   Navegación entre módulos y módulo ③ Experiencia
    Datos propios en Supabase (tabla wasichiq_experiencia), separados de Gestión.
    ===================================================================== */
 const MODS={inicio:'modHome',licitaciones:'modLic',experiencia:'modExp',gestion:'modGestion',socios:'modMkt',empresa:'modEmp'};
@@ -2334,7 +2334,7 @@ function renderSpecs(){
     keys.map((k,i)=>`<div class="spec" style="border-top-color:${SPEC_COLORS[i%SPEC_COLORS.length]}"><div class="sn">${esc(k)}</div><div class="sm">${f.format(g[k].t)}</div><small>${g[k].n} contrato(s) · acreditable ${f.format(g[k].a)}</small></div>`).join('')+`<div style="grid-column:1/-1">${rubroMatriz()}</div>`;
 }
 function cChips(c){
-  return (c.origen==='gestion'?'<span class="chip" style="background:var(--gold-soft);color:var(--gold)">Desde ③ Gestión</span>':'<span class="chip" style="background:var(--inst-soft);color:var(--inst)">Histórico</span>')+
+  return (c.origen==='gestion'?'<span class="chip" style="background:var(--gold-soft);color:var(--gold)">Desde ④ Gestión</span>':'<span class="chip" style="background:var(--inst-soft);color:var(--inst)">Histórico</span>')+
     (c.consorcio?'<span class="chip" style="background:var(--purple-soft);color:var(--purple)">Consorcio · '+(+c.participacion||0)+'%</span>':'')+
     (c.enlaceContrato?'<span class="chip" style="background:var(--green-soft);color:var(--green)">✓ Contrato</span>':'<span class="chip" style="background:var(--red-soft);color:var(--red)">Falta contrato</span>')+
     (c.enlace?'<span class="chip" style="background:var(--green-soft);color:var(--green)">✓ Conformidad</span>':'<span class="chip" style="background:var(--red-soft);color:var(--red)">Falta conformidad</span>');
@@ -2346,17 +2346,17 @@ function urlField(attrs,val,label){
 function renderContratos(){
   el('xmsg').innerHTML=xMsg?`<div class="xmsg">${esc(xMsg)}</div>`:'';
   const q=(el('xq').value||'').trim().toLowerCase();
-  if(!exp.contratos.length){ el('xcontratos').innerHTML='<div class="panel"><div class="xempty">Aún no hay contratos. Usa «+ Agregar contrato» o «Traer desde ③ Gestión».</div></div>'; return; }
+  if(!exp.contratos.length){ el('xcontratos').innerHTML='<div class="panel"><div class="xempty">Aún no hay contratos. Usa «+ Agregar contrato» o «Traer desde ④ Gestión».</div></div>'; return; }
   const list=exp.contratos.filter(c=>!q||[c.entidad,c.objeto,c.especialidad,c.tipo,c.numero].join(' ').toLowerCase().includes(q));
   if(!list.length){ el('xcontratos').innerHTML='<div class="panel"><div class="xempty">Ningún contrato coincide con la búsqueda.</div></div>'; return; }
-  el('xcontratos').innerHTML=list.map(c=>{ const a=`data-xc="${esc(c.id)}"`, g=c.origen==='gestion', ro=g?' readonly title="Se edita en ③ Gestión de consultorías"':'';
+  el('xcontratos').innerHTML=list.map(c=>{ const a=`data-xc="${esc(c.id)}"`, g=c.origen==='gestion', ro=g?' readonly title="Se edita en ④ Gestión de consultorías"':'';
     return `<div class="ccard" id="cc-${esc(c.id)}">
       <div class="ccard-h">
         <input class="cname" ${a} data-f="objeto" value="${esc(c.objeto)}"${ro} placeholder="Objeto del contrato (como figura en el contrato)" aria-label="Objeto del contrato">
         <span class="xchips" style="display:flex;gap:6px;flex-wrap:wrap">${cChips(c)}</span>
         <button class="del" type="button" data-xact="delC" data-id="${esc(c.id)}" title="Quitar contrato" aria-label="Quitar contrato" style="margin-left:auto">×</button>
       </div>
-      <div class="ccard-b">${g?'<div class="sub" style="font-size:12px;margin-top:6px;padding:6px 10px;border-radius:8px;background:var(--gold-soft)">Viene de ③ Gestión de consultorías: entidad, objeto, número, monto y fechas se actualizan desde allá. Aquí se completan la especialidad, el tipo de servicio, el consorcio y los enlaces.</div>':''}<div class="xgrid" style="margin-top:8px">
+      <div class="ccard-b">${g?'<div class="sub" style="font-size:12px;margin-top:6px;padding:6px 10px;border-radius:8px;background:var(--gold-soft)">Viene de ④ Gestión de consultorías: entidad, objeto, número, monto y fechas se actualizan desde allá. Aquí se completan la especialidad, el tipo de servicio, el consorcio y los enlaces.</div>':''}<div class="xgrid" style="margin-top:8px">
         <div class="xf w2"><label>Entidad contratante</label><input class="txt" ${a} data-f="entidad" value="${esc(c.entidad)}"${ro} placeholder="Entidad o empresa"></div>
         <div class="xf"><label>N° de contrato u orden</label><input class="txt" ${a} data-f="numero" value="${esc(c.numero)}"${ro}></div>
         <div class="xf"><label>Monto (con IGV)</label><div class="cell"><span class="pp">S/</span><input type="text" inputmode="decimal" class="money-inp" ${a} data-f="monto" value="${fmtMoney(c.monto)}"${ro}></div></div>
@@ -2470,9 +2470,9 @@ function setX(t){
     if(t==='xtab-d') renderDocs();
   }));
 })();
-/* Flujo de la información: todo contrato nace en ③ Gestión; cuando todos sus entregables tienen conformidad,
-   pasa solo a ② Experiencia y se mantiene igual a ③ (entidad, objeto, número, monto y fechas se editan en ③).
-   Especialidad, tipo, consorcio y enlaces se completan en ②; un enlace vacío en ③ no borra el de ②. */
+/* Flujo de la información: todo contrato nace en ④ Gestión; cuando todos sus entregables tienen conformidad,
+   pasa solo a ③ Experiencia y se mantiene igual a ④ (entidad, objeto, número, monto y fechas se editan en ④).
+   Especialidad, tipo, consorcio y enlaces se completan en ③; un enlace vacío en ④ no borra el de ③. */
 function gestionLista(c){ const e=c.entregables||[]; return e.length>0&&e.every(x=>parseD(x.conformidad)); }
 function syncGestionExp(){
   if(typeof state==='undefined'||!state||!Array.isArray(state.consultancies)||!exp) return false;
@@ -2490,13 +2490,13 @@ function syncGestionExp(){
 function fromGestion(){
   const antes=exp.contratos.filter(c=>c.gestionRef).length; syncGestionExp();
   const n=exp.contratos.filter(c=>c.gestionRef).length-antes, pend=state.consultancies.filter(c=>!gestionLista(c)).length;
-  xMsg=(n?`Pasaron ${n} contrato(s) desde ③ Gestión. Complete su especialidad, tipo de servicio y enlaces.`:'Los contratos de ③ Gestión con conformidad ya están en ② (pasan solos).')+
-       (pend>0?` ${pend} consultoría(s) de ③ aún no tienen conformidad en todos sus entregables: pasarán cuando la tengan.`:'');
+  xMsg=(n?`Pasaron ${n} contrato(s) desde ④ Gestión. Complete su especialidad, tipo de servicio y enlaces.`:'Los contratos de ④ Gestión con conformidad ya están en ③ (pasan solos).')+
+       (pend>0?` ${pend} consultoría(s) de ④ aún no tienen conformidad en todos sus entregables: pasarán cuando la tengan.`:'');
   el('xq').value=''; renderExpAll();
 }
 
 /* =====================================================================
-   Módulo ④ Socios y competencia (tabla wasichiq_mercado, separada)
+   Módulo ⑤ Socios y competencia (tabla wasichiq_mercado, separada)
    ===================================================================== */
 const MKT_KEY='wasichiq-mkt-v1', MKT_TABLE='wasichiq_mercado';
 const ROLES={socio:'Socio posible',competidor:'Competidor',ambos:'Socio y competidor'};
@@ -2628,9 +2628,9 @@ function setM(t){ const fld=t.dataset.f; if(!fld) return null; let v=t.value; if
 })();
 
 /* =====================================================================
-   Módulo ① Licitaciones (tabla wasichiq_licitaciones, separada)
+   Módulo ② Licitaciones (tabla wasichiq_licitaciones, separada)
    Fichas de convocatoria, requisitos de las bases y semáforo calculado
-   contra ② Experiencia y ④ Socios y competencia.
+   contra ③ Experiencia y ⑤ Socios y competencia.
    ===================================================================== */
 const LIC_KEY='wasichiq-lic-v1', LIC_TABLE='wasichiq_licitaciones';
 const ETAPAS={nueva:'Nueva',evaluada:'Evaluada',preparacion:'En preparación',presentada:'Presentada',ganada:'Ganada',perdida:'Perdida',descartada:'Descartada'};
@@ -2820,7 +2820,7 @@ function renderLDet(){
         </div></div>
       </div>
     </div>
-    <div class="panel"><div class="panel-h">Requisitos frente a ② Experiencia</div><div class="panel-b" id="lcomp"></div></div>
+    <div class="panel"><div class="panel-h">Requisitos frente a ③ Experiencia</div><div class="panel-b" id="lcomp"></div></div>
     <div class="panel"><div class="panel-h">Documentos de la oferta</div><div class="panel-b">
       <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px"><span id="lckt"></span>
         <span style="display:flex;gap:6px;flex-wrap:wrap"><button class="tbtn" type="button" data-lact="anexos" style="background:var(--inst);color:#fff;border-color:var(--inst)">Generar anexos en Word</button><button class="tbtn" type="button" data-lact="baseCk">Cargar lista base</button><button class="tbtn" type="button" data-lact="addCk">+ Agregar documento</button></span></div>
@@ -2838,8 +2838,8 @@ function renderLDet(){
       </div>
       <div id="lmsg2" style="margin-top:10px"></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
-        <button class="tbtn" type="button" data-lact="toG" ${p.gestionRef?'disabled':''} style="border-color:var(--gold);color:var(--gold)">${p.gestionRef?'Ya está en ③ Gestión':'Ganada: crear consultoría en ③ Gestión'}</button>
-        <button class="tbtn" type="button" data-lact="toM" style="border-color:var(--purple);color:var(--purple)">Registrar al ganador en ④ Socios y competencia</button>
+        <button class="tbtn" type="button" data-lact="toG" ${p.gestionRef?'disabled':''} style="border-color:var(--gold);color:var(--gold)">${p.gestionRef?'Ya está en ④ Gestión':'Ganada: crear consultoría en ④ Gestión'}</button>
+        <button class="tbtn" type="button" data-lact="toM" style="border-color:var(--purple);color:var(--purple)">Registrar al ganador en ⑤ Socios y competencia</button>
         <button class="tbtn" type="button" data-lact="desc">Descartar</button>
         <button class="xdanger" type="button" data-lact="del" style="margin-left:auto">Eliminar ficha</button>
       </div>
@@ -2902,13 +2902,13 @@ function setL(t){
     else if(act==='del'){ if(confirm('¿Eliminar la ficha de esta convocatoria?')){ lic.procesos=lic.procesos.filter(x=>x.id!==p.id); lOpen=null; licSave(); renderLic(); } }
     else if(act==='toG'){
       if(p.gestionRef) return;
-      if(!confirm('¿Marcar como ganada y crear la consultoría en ③ Gestión?')) return;
+      if(!confirm('¿Marcar como ganada y crear la consultoría en ④ Gestión?')) return;
       const id=nid();
       state.consultancies.push({id,nombre:p.objeto||'Consultoría ganada',cliente:p.entidad||'',especialidad:p.especialidad||'',tipo:p.tipo||'',licRef:p.id,contrato:{numero:'',inicio:'',dias:'',monto:p.oferta||p.valorRef||0,enlace:''},
         entregables:[{id:nid(),desc:'',mes:'',ingreso:0,fechaInicio:'',diasEntrega:'',fechaEnt:'',conformidad:'',fechaFactura:'',enlaceEnt:'',enlaceAprob:'',facturado:false,cobrado:false,observaciones:[]}],costos:[]});
       renderC(); renderPlazos(); paint();
       p.gestionRef=String(id); p.etapa='ganada'; licSave(); renderLDet();
-      msg2('Se creó la consultoría en ③ Gestión con el monto de la oferta. Completa allí el número de contrato, las fechas y los entregables.');
+      msg2('Se creó la consultoría en ④ Gestión con el monto de la oferta. Completa allí el número de contrato, las fechas y los entregables.');
     }
     else if(act==='toM'){
       const name=(p.ganador||'').trim(); if(!name){ msg2('Escribe primero el nombre del ganador de la buena pro.'); return; }
@@ -2919,7 +2919,7 @@ function setL(t){
       if(e.historial.some(h=>h.proceso===proc&&h.entidad===p.entidad)){ msg2('Este proceso ya figura en el historial de «'+e.razon+'».'); return; }
       e.historial.unshift(mktNorm({empresas:[{historial:[{fecha:p.fechas.buenaPro||todayISO(),proceso:proc,entidad:p.entidad,relacion:RELACIONES[0],monto:p.montoGanador,resultado:'Ganaron ellos'}]}]}).empresas[0].historial[0]);
       if(p.etapa!=='ganada') p.etapa='perdida';
-      mktSave(); licSave(); renderLDet(); msg2('Se registró en el historial de «'+e.razon+'» en ④ Socios y competencia.');
+      mktSave(); licSave(); renderLDet(); msg2('Se registró en el historial de «'+e.razon+'» en ⑤ Socios y competencia.');
     }
   });
 })();
@@ -3313,7 +3313,7 @@ function cronoHTML(x,dd){
 
 
 /* =====================================================================
-   Documentos (②), lista de documentos de la oferta (①) y vencimientos (Inicio)
+   Documentos (③), lista de documentos de la oferta (②) y vencimientos (Inicio)
    ===================================================================== */
 const CHECK_BASE=['Declaración jurada de datos del postor','Constancia de inscripción vigente en el RNP','Declaración jurada de no tener impedimento para contratar',
   'Promesa de consorcio (solo si se participa en consorcio)','Declaración de cumplimiento de los términos de referencia','Declaración de plazo de prestación del servicio',
@@ -3358,14 +3358,14 @@ function renderVenc(){
   const box=el('homeVenc'); if(!box) return;
   const hoy=today(), lim=addDays(hoy,14), it=[];
   lic.procesos.filter(p=>ACTIVAS.includes(p.etapa)).forEach(p=>Object.keys(FLBL).forEach(k=>{ const d=parseD(p.fechas[k]); if(d&&d>=hoy&&d<=lim)
-    it.push({d,mod:'①',col:'var(--inst)',txt:FLBL[k]+' · '+(p.nomenclatura||p.objeto||'convocatoria'),go:'lic',id:p.id}); }));
+    it.push({d,mod:'②',col:'var(--inst)',txt:FLBL[k]+' · '+(p.nomenclatura||p.objeto||'convocatoria'),go:'lic',id:p.id}); }));
   state.consultancies.forEach(c=>c.entregables.forEach(e=>{ const st=entStatus(e,c.contrato&&c.contrato.inicio), d=deadline(e,c.contrato&&c.contrato.inicio);
-    if(!d||['ok','tarde','revision'].includes(st.k)) return; if(d<=lim) it.push({d,mod:'③',col:'var(--gold)',txt:'Entrega: '+(e.desc||'entregable')+' · '+(c.nombre||'consultoría'),go:'gestion',venc:d<hoy}); }));
+    if(!d||['ok','tarde','revision'].includes(st.k)) return; if(d<=lim) it.push({d,mod:'④',col:'var(--gold)',txt:'Entrega: '+(e.desc||'entregable')+' · '+(c.nombre||'consultoría'),go:'gestion',venc:d<hoy}); }));
   { const conFicha=new Set(lic.procesos.map(p=>p.ocid).filter(Boolean));
     vigCargarMarcadas(); (lic.interesantes||[]).map(o=>vigCache.get(o)).filter(x=>x&&!conFicha.has(x.ocid)).forEach(x=>{ const d=parseD(vigPlazo(x)); if(d&&d>=hoy&&d<=lim)
       it.push({d,mod:'★',col:'var(--gold)',txt:(esCM(x.ocid)?'Cierra cotización: ':'Cierran consultas: ')+(x.nomenclatura||x.objeto),go:'estrella'}); }); }
-  exp.profesionales.forEach(p=>{ const d=parseD(p.habilHasta); if(d&&d<=addDays(hoy,30)) it.push({d,mod:'②',col:'var(--green)',txt:'Habilitación de '+(p.nombre||'profesional'),go:'experiencia',venc:d<hoy}); });
-  emp.docs.forEach(x=>{ const v=docVence(x); if(v&&v.d<=addDays(hoy,30)) it.push({d:v.d,mod:'⑤',col:'var(--slate)',txt:(x.nombre||x.tipo),go:'empresa',venc:v.d<hoy}); });
+  exp.profesionales.forEach(p=>{ const d=parseD(p.habilHasta); if(d&&d<=addDays(hoy,30)) it.push({d,mod:'③',col:'var(--green)',txt:'Habilitación de '+(p.nombre||'profesional'),go:'experiencia',venc:d<hoy}); });
+  emp.docs.forEach(x=>{ const v=docVence(x); if(v&&v.d<=addDays(hoy,30)) it.push({d:v.d,mod:'①',col:'var(--slate)',txt:(x.nombre||x.tipo),go:'empresa',venc:v.d<hoy}); });
   it.sort((a,b)=>a.d-b.d);
   const malas=vig._updated?vigEstadoFuentes().filter(e=>e.nivel!=='ok'):[], aviso=malas.length?`<div class="venc" role="alert"><span class="vd" style="color:var(--gold)">Vigía</span><span class="vm" style="background:#EEF1F0;color:var(--gold)">⚠</span><span>Bandeja sin actualizar: ${esc(malas.map(e=>e.lbl+' ('+e.cuando+')').join(' · '))}</span><button type="button" data-hgo="vigia">Actualizar →</button></div>`:'';
   if(!it.length){ box.innerHTML=aviso+'<div class="xempty" style="padding:6px">No hay vencimientos en los próximos 14 días.</div>'; return; }
@@ -3462,7 +3462,7 @@ function anexoExperiencia(p){
     wP(`Mediante el presente, ${empRazon()||'[razón social]'}, con RUC N.° ${empRuc()||'[completar]'}, detalla la experiencia en la especialidad para acreditar el requisito de calificación correspondiente.`,{just:true})+
     (intro?wP(intro,{i:true}):'')+
     wTable(['N.°','Cliente','Objeto del contrato','Contrato u orden','Inicio','Conformidad','Monto facturado (S/)','Participación','Monto acreditado (S/)'],
-      lista.length?rows:[['','[No hay contratos registrados en ② Experiencia]','','','','','','','']],[350,1050,1700,850,900,900,900,600,900],{sz:16,align:['c','','','','c','c','r','c','r']})+
+      lista.length?rows:[['','[No hay contratos registrados en ③ Experiencia]','','','','','','','']],[350,1050,1700,850,900,900,900,600,900],{sz:16,align:['c','','','','c','c','r','c','r']})+
     (nota?wP(nota,{i:true,color:'B23A2E'}):'')+
     wP('Se adjuntan las copias de los contratos y de sus constancias de conformidad o comprobantes de pago, según lo exigido en las bases.',{just:true,sz:20})+
     firma();
@@ -3502,10 +3502,10 @@ function generarAnexos(p){
 }
 
 /* =====================================================================
-   Módulo ⑤ Documentos de la empresa (tabla wasichiq_empresa, separada)
+   Módulo ① Documentos Empresariales (tabla wasichiq_empresa, separada)
    Datos legales del postor y documentos societarios, tributarios y de
    contrataciones con su vencimiento y el enlace al archivo (Drive, etc.).
-   Lo usan: Inicio (vencimientos), ① (lista de documentos de la oferta) y
+   Lo usan: Inicio (vencimientos), ② (lista de documentos de la oferta) y
    los anexos en Word (razón social, RUC, domicilio y representante).
    ===================================================================== */
 const EMP_KEY='wasichiq-emp-v1', EMP_TABLE='wasichiq_empresa';
@@ -3601,20 +3601,20 @@ function docEstado(d){ const v=docVence(d), hoy=today();
 }
 const docAtencion=d=>['venc','pronto'].includes(docEstado(d).k);
 const empFaltan=()=>EMP_CAMPOS.filter(([k])=>!(k==='razon'?empRazon():k==='ruc'?empRuc():emp.datos[k])).map(x=>x[1]);
-/* chip para la lista de documentos de la oferta en ① */
+/* chip para la lista de documentos de la oferta en ② */
 function ckDoc(item){
   const txt=String(item||''); if(!txt.trim()) return '';
   if(/datos del postor/i.test(txt)){ const f=empFaltan();
-    return f.length?`<span class="chip" title="Faltan en ⑤: ${esc(f.join(', '))}" style="background:var(--gold-soft);color:var(--gold);white-space:nowrap">⑤ datos incompletos</span>`
-      :'<span class="chip" style="background:var(--green-soft);color:var(--green);white-space:nowrap">⑤ datos completos</span>'; }
+    return f.length?`<span class="chip" title="Faltan en ①: ${esc(f.join(', '))}" style="background:var(--gold-soft);color:var(--gold);white-space:nowrap">① datos incompletos</span>`
+      :'<span class="chip" style="background:var(--green-soft);color:var(--green);white-space:nowrap">① datos completos</span>'; }
   const tipos=DOC_TIPOS.filter(t=>t.kw&&t.kw.test(txt)).map(t=>t.t); if(!tipos.length) return '';
   const ds=emp.docs.filter(d=>tipos.includes(d.tipo));
-  if(!ds.length) return '<span class="chip" style="background:var(--red-soft);color:var(--red);white-space:nowrap">No está en ⑤</span>';
+  if(!ds.length) return '<span class="chip" style="background:var(--red-soft);color:var(--red);white-space:nowrap">No está en ①</span>';
   const best=ds.find(d=>docTiene(d)&&!docAtencion(d))||ds.find(docTiene)||ds[0], st=docEstado(best), u=safeUrl(best.enlace);
-  if(!u&&best.archivo) return `<span class="chip" title="${esc(best.tipo+' · '+st.txt)}" style="background:${st.bg};color:${st.fg};white-space:nowrap">${st.k==='venc'?'⑤ vencido':st.k==='pronto'?'⑤ por vencer':'En ⑤ · archivo'}</span>`;
-  const lbl=st.k==='venc'?'⑤ vencido':st.k==='pronto'?'⑤ por vencer':'En ⑤';
+  if(!u&&best.archivo) return `<span class="chip" title="${esc(best.tipo+' · '+st.txt)}" style="background:${st.bg};color:${st.fg};white-space:nowrap">${st.k==='venc'?'① vencido':st.k==='pronto'?'① por vencer':'En ① · archivo'}</span>`;
+  const lbl=st.k==='venc'?'① vencido':st.k==='pronto'?'① por vencer':'En ①';
   return u?`<a href="${esc(u)}" target="_blank" rel="noopener" class="chip" title="${esc(best.tipo+' · '+st.txt)}" style="background:${st.bg};color:${st.fg};text-decoration:none;white-space:nowrap">${lbl} ↗</a>`
-    :`<span class="chip" title="${esc(best.tipo)}" style="background:var(--gold-soft);color:var(--gold);white-space:nowrap">En ⑤ sin enlace</span>`;
+    :`<span class="chip" title="${esc(best.tipo)}" style="background:var(--gold-soft);color:var(--gold);white-space:nowrap">En ① sin enlace</span>`;
 }
 
 
@@ -3676,7 +3676,7 @@ function habVerdict(){ const R=habChecks(), rojo=R.filter(r=>r.e==='rojo'), amar
   return {k:'verde',t:'Habilitada',txt:'La empresa puede postular y firmar contratos.',R,rojo,amar}; }
 const HAB_COL={rojo:['var(--red-soft)','var(--red)','●'],amar:['var(--gold-soft)','var(--gold)','●'],verde:['var(--green-soft)','var(--green)','●']};
 function habBox(v,compact){ const c=HAB_COL[v.k];
-  return `<div style="background:${c[0]};border-left:5px solid ${c[1]};border-radius:9px;padding:11px 14px;font-size:14px;color:var(--ink)"><b style="color:${c[1]}">${c[2]} Etapa 0 · ${v.t==='Sin verificar'?'Habilitación sin verificar':'Empresa '+esc(v.t.toLowerCase())}.</b> ${esc(v.txt)}${compact?' <span style="color:var(--muted);font-size:12.5px">Ver en ⑤ →</span>':''}</div>`; }
+  return `<div style="background:${c[0]};border-left:5px solid ${c[1]};border-radius:9px;padding:11px 14px;font-size:14px;color:var(--ink)"><b style="color:${c[1]}">${c[2]} Etapa 0 · ${v.t==='Sin verificar'?'Habilitación sin verificar':'Empresa '+esc(v.t.toLowerCase())}.</b> ${esc(v.txt)}${compact?' <span style="color:var(--muted);font-size:12.5px">Ver en ① →</span>':''}</div>`; }
 function renderHab(){
   const h=emp.hab, a='data-eh';
   const sel=(k,lbl,opts,ph)=>`<div class="xf"><label for="eh-${k}">${lbl}</label><select class="sl" id="eh-${k}" ${a}="${k}"><option value="">${ph||'—'}</option>${opts.map(o=>{ const [v,t]=Array.isArray(o)?o:[o,o]; return `<option value="${esc(v)}"${h[k]===v?' selected':''}>${esc(t)}</option>`; }).join('')}</select></div>`;
