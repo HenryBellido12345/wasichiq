@@ -536,13 +536,14 @@
     <div class="toolbar"><button class="tbtn" type="button" data-logout>⎋ Salir</button></div>
   </div>
   <button type="button" id="homeHab" data-go="empresa" style="display:block;width:100%;text-align:left;border:0;background:none;padding:0;margin:0 0 14px;cursor:pointer;font:inherit"></button>
-  <div class="dash-h">Lo resaltante de cada etapa</div>
-  <div class="stg" id="dStg"></div>
-  <div class="panel"><div class="panel-h">Requiere atención</div><div class="panel-b" id="dAtt"></div></div>
-  <div class="dash-h" id="dYrH">El año en números</div>
-  <div class="yr" id="dYr"></div>
-  <div class="dash-h">Módulos</div>
   <div class="modgrid">
+    <button type="button" class="modcard" data-go="tablero" style="border-top-color:var(--ink)">
+      <span class="eyebrow" style="color:var(--ink)">Resumen de todo</span>
+      <span class="mt">Tablero gerencial</span>
+      <span class="md">Lo resaltante de cada etapa del ciclo, lo que requiere atención y el año en números, en una sola vista.</span>
+      <span class="mstats"><span class="mstat"><span>Requiere atención</span><b id="h_dat" style="color:var(--red)">0</b></span><span class="mstat"><span>Por cobrar</span><b id="h_dpc">S/ 0.00</b></span><span class="mstat"><span>Impuestos del mes</span><b id="h_dim">S/ 0.00</b></span></span>
+      <span class="mgo" style="background:var(--ink)">Entrar</span>
+    </button>
     <button type="button" class="modcard" data-go="empresa" style="border-top-color:var(--slate)">
       <span class="eyebrow" style="color:var(--slate)">Módulo 1 · Etapa 0</span>
       <span class="mt">Documentos Empresariales</span>
@@ -594,7 +595,28 @@
   </div>
 </div>
 
-<!-- ===== Módulo ② Experiencia ===== -->
+<!-- ===== Tablero gerencial ===== -->
+<div class="wrap hidden" id="modDash">
+  <div class="modhead">
+    <div class="htitle">
+      <div class="eyebrow">Wasichiq · Resumen</div>
+      <h1>Tablero gerencial</h1>
+      <p class="sub">Lo resaltante de cada etapa del ciclo: de la habilitación de la empresa a los impuestos del mes. Haz clic en una ficha para ir al módulo.</p>
+    </div>
+    <div class="toolbar">
+      <button class="tbtn" type="button" data-go="inicio">← Módulos</button>
+      <button class="tbtn" type="button" data-logout>⎋ Salir</button>
+    </div>
+  </div>
+  <div id="dHab" style="margin-bottom:14px"></div>
+  <div class="dash-h">Lo resaltante de cada etapa</div>
+  <div class="stg" id="dStg"></div>
+  <div class="panel"><div class="panel-h">Requiere atención</div><div class="panel-b" id="dAtt"></div></div>
+  <div class="dash-h" id="dYrH">El año en números</div>
+  <div class="yr" id="dYr"></div>
+</div>
+
+<!-- ===== Módulo ③ Experiencia ===== -->
 <div class="wrap hidden" id="modExp">
   <div class="modhead">
     <div class="htitle">
@@ -786,7 +808,7 @@
 
   <div id="alertBanner"></div>
   <div class="tabs" role="tablist">
-    <button class="tab" id="tab-d" role="tab" aria-selected="true" aria-controls="p-d">Tablero gerencial</button>
+    <button class="tab" id="tab-d" role="tab" aria-selected="true" aria-controls="p-d">Panel financiero</button>
     <button class="tab" id="tab-c" role="tab" aria-selected="false" aria-controls="p-c">Consultorías<span class="cnt" id="cnt-c">0</span></button>
     <button class="tab" id="tab-p" role="tab" aria-selected="false" aria-controls="p-p">Contratos y plazos<span class="cnt" id="cnt-p">0</span></button>
     <button class="tab" id="tab-g" role="tab" aria-selected="false" aria-controls="p-g">Otros movimientos<span class="cnt" id="cnt-g">0</span></button>
@@ -2162,11 +2184,12 @@ el('btnPdf').addEventListener('click',exportPDF);
    Navegación entre módulos y módulo ② Experiencia
    Datos propios en Supabase (tabla wasichiq_experiencia), separados de Gestión.
    ===================================================================== */
-const MODS={inicio:'modHome',licitaciones:'modLic',experiencia:'modExp',gestion:'modGestion',socios:'modMkt',empresa:'modEmp'};
+const MODS={inicio:'modHome',tablero:'modDash',licitaciones:'modLic',experiencia:'modExp',gestion:'modGestion',socios:'modMkt',empresa:'modEmp'};
 function goMod(m){
   if(!MODS[m]) m='inicio';
   Object.entries(MODS).forEach(([k,id])=>{ const n=el(id); if(n) n.classList.toggle('hidden',k!==m); });
   if(m==='inicio') renderHome();
+  if(m==='tablero'){ try{ renderDash(); }catch(e){ console.error('tablero',e); } }
   if(m==='experiencia') renderExpAll();
   if(m==='socios') renderMkt();
   if(m==='empresa') renderEmp();
@@ -2300,11 +2323,11 @@ function habilChip(p){
 }
 
 
-/* ---------- Tablero de la empresa (Inicio): lo resaltante de cada etapa ---------- */
-function renderDash(){ const box=el('dStg'); if(!box) return;
+/* ---------- Tablero gerencial (Inicio): lo resaltante de cada etapa ---------- */
+function renderDash(){ const box=el('dStg'); if(!box) return null;
   const F=v=>f.format(v), hoy=today(), C={v:'var(--green)',a:'var(--gold)',r:'var(--red)',n:'var(--hair)'};
   /* datos por etapa */
-  const hv=habVerdict();
+  const hv=habVerdict(); { const hb=el('dHab'); if(hb) hb.innerHTML=habBox(hv); }
   const acred=exp.contratos.filter(c=>c.enlace&&c.enlaceContrato).reduce((a,c)=>a+(+c.monto||0)*partOf(c),0), expPend=exp.contratos.filter(c=>!c.enlace||!c.enlaceContrato).length;
   const act=lic.procesos.filter(p=>ACTIVAS.includes(p.etapa)), cierran=act.filter(p=>{const d=diasA(p);return d!==null&&d>=0&&d<=7;});
   const prep=lic.procesos.filter(p=>p.etapa==='preparacion').length, pres=lic.procesos.filter(p=>p.etapa==='presentada').length, gan=lic.procesos.filter(p=>p.etapa==='ganada').length, perd=lic.procesos.filter(p=>p.etapa==='perdida').length;
@@ -2344,7 +2367,9 @@ function renderDash(){ const box=el('dStg'); if(!box) return;
   /* año */
   let fact=0,cob=0; state.consultancies.forEach(c=>c.entregables.forEach(e=>{ if(!e.facturado) return; const i=factInfo(c,e); fact+=i.v; cob+=i.v-i.pend; }));
   el('dYrH').textContent='El año en números · '+hoy.getFullYear();
+  const _res={att:it.length,porCob:T.pendCta+T.pendDet,imp:impMes};
   el('dYr').innerHTML=`<div><span>Facturado (con IGV)</span><b>${F(fact)}</b></div><div><span>Cobrado</span><b>${F(cob)}</b></div><div><span>Costos (sin IGV)</span><b>${F(r.egrT)}</b></div><div><span title="Sobre todos los contratos del año, después de impuestos">Utilidad estimada del año</span><b style="color:${r.util>=0?'var(--green)':'var(--red)'}">${F(r.util)}</b></div><div><span>Experiencia acreditable</span><b>${F(acred)}</b></div>`;
+  return _res;
 }
 
 /* ---------- Render ---------- */
@@ -2370,7 +2395,7 @@ function renderHome(){
   el('h_gv').textContent=venc;
   renderVenc();
   el('h_gp').textContent=f.format(porCob);
-  try{ renderDash(); }catch(e){ console.error('tablero',e); }
+  try{ const d=renderDash(); if(d){ el('h_dat').textContent=d.att; el('h_dpc').textContent=f.format(d.porCob); el('h_dim').textContent=f.format(d.imp); } }catch(e){ console.error('tablero',e); }
 }
 function fillLists(){
   const espSet=new Set(ESPECIALIDADES);
@@ -3447,11 +3472,11 @@ function renderVenc(){
       <span class="vm" style="background:#EEF1F0;color:${x.col}">${x.mod}</span><span>${esc(x.txt)}</span>
       <button type="button" data-hgo="${x.go}" ${x.id?`data-id="${esc(x.id)}"`:''}>Ver →</button></div>`; }).join('')+(it.length>12?`<div class="sub" style="font-size:12px;margin-top:6px">y ${it.length-12} más</div>`:'');
 }
-el('modHome').addEventListener('click',ev=>{ const b=ev.target.closest('[data-hgo]'); if(!b) return;
+['modHome','modDash'].forEach(id=>el(id).addEventListener('click',ev=>{ const b=ev.target.closest('[data-hgo]'); if(!b) return;
   if(b.dataset.hgo==='lic'){ lOpen=b.dataset.id; location.hash='licitaciones'; }
   else if(b.dataset.hgo==='vigia'){ lOpen=null; lView='bandeja'; if(location.hash==='#licitaciones') renderLic(); else location.hash='licitaciones'; setTimeout(vigiaAyuda,300); }
   else if(b.dataset.hgo==='estrella'){ lOpen=null; lView='bandeja'; vInt=true; vAb=true; if(location.hash==='#licitaciones') renderLic(); else location.hash='licitaciones'; }
-  else location.hash=b.dataset.hgo; });
+  else location.hash=b.dataset.hgo; }));
 
 /* =====================================================================
    Anexos de la oferta en Word (.docx real, sin librerías externas)
