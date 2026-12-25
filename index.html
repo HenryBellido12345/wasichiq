@@ -3534,7 +3534,7 @@ function habChecks(){
     if(n===null||n>30) R[R.length-1].acc=(R[R.length-1].acc?R[R.length-1].acc+' ':'')+(n===null?'Anota la fecha de la consulta.':'La última consulta es de hace '+n+' días: vuelve a consultar.'), R.forEach(r=>{ if(r.req.startsWith('RUC')||r.req.startsWith('Domicilio')) if(r.e==='verde') r.e='amar'; }); }
   /* comprobantes */
   if(h.cpe==='si') add('Emite facturas electrónicas','verde','Sí','');
-  else if(h.cpe==='no') add('Emite facturas electrónicas','rojo','No','Afiliarse a la emisión electrónica en SUNAT: sin factura electrónica la entidad no puede pagar.');
+  else if(h.cpe==='no') add('Emite facturas electrónicas','amar','No figura como emisor electrónico','Confirmar con el contador cómo se facturó y, si hace falta, afiliarse en SUNAT antes de firmar: sin factura electrónica la entidad no puede pagar.');
   else add('Emite facturas electrónicas','amar','Sin registrar','Verifica en la consulta RUC si figura como emisor electrónico.');
   /* RNP */
   const rnpN=edad(h.rnpConsulta), rnpViejo=rnpN===null||rnpN>90;
