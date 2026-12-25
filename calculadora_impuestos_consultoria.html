@@ -152,6 +152,7 @@
   @media(max-width:560px){.board{grid-template-columns:repeat(2,1fr)}}
   .kpi .kchip{font-size:11px;color:var(--muted);margin-top:3px;font-weight:600}
   .kpi.warn{border-left:3px solid var(--gold)}
+  .kpi.bad{border-left:3px solid var(--red)}
   .dbar{margin-bottom:11px}
   .dbar-top{display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px;font-weight:600;color:var(--ink)}
   .dbar-top .num{color:var(--muted)}
@@ -766,6 +767,7 @@
     <button class="tab" id="tab-p" role="tab" aria-selected="false" aria-controls="p-p">Contratos y plazos<span class="cnt" id="cnt-p">0</span></button>
     <button class="tab" id="tab-g" role="tab" aria-selected="false" aria-controls="p-g">Otros movimientos<span class="cnt" id="cnt-g">0</span></button>
     <button class="tab" id="tab-e" role="tab" aria-selected="false" aria-controls="p-e">Entregables<span class="cnt" id="cnt-e">0</span></button>
+    <button class="tab" id="tab-f" role="tab" aria-selected="false" aria-controls="p-f">Facturación y cobranza<span class="cnt" id="cnt-f" title="Facturas por cobrar">0</span></button>
     <button class="tab" id="tab-r" role="tab" aria-selected="false" aria-controls="p-r">Resumen e impuestos</button>
     <button class="tab" id="tab-x" role="tab" aria-selected="false" aria-controls="p-x">Expediente</button>
   </div>
@@ -796,6 +798,15 @@
         <button class="addmini" id="addG" type="button">+ Agregar movimiento</button>
       </div>
     </div>
+  </section>
+
+  <!-- ============ FACTURACIÓN Y COBRANZA ============ -->
+  <section id="p-f" role="tabpanel" aria-labelledby="tab-f" class="hidden">
+    <p class="hint">Cada entregable con conformidad se factura; la entidad deposita el <b>neto</b> en la cuenta corriente y la <b>detracción</b> en la cuenta del Banco de la Nación. Registra aquí el número de factura y cada depósito: el resto se calcula solo.</p>
+    <div class="kpis" id="f_kpis"></div>
+    <div class="panel"><div class="panel-h">Por facturar · entregables con conformidad y sin factura</div><div class="panel-b" id="f_porfac"></div></div>
+    <div class="panel"><div class="panel-h">Facturas emitidas</div><div class="panel-b" id="f_fact"></div></div>
+    <div class="panel"><div class="panel-h">Cuenta de detracciones (Banco de la Nación)</div><div class="panel-b" id="f_detr"></div></div>
   </section>
 
   <!-- ============ ENTREGABLES ============ -->
@@ -1197,7 +1208,8 @@ let uid=1; const nid=()=>uid++;
 let state={
   empresa:{nombre:'Wasichiq Consultores en Ingeniería E.I.R.L.',ruc:'20611306122'},
   consultancies:[],
-  general:[]
+  general:[],
+  detrUso:[]
 };
 
 const el=id=>document.getElementById(id);
@@ -1213,10 +1225,10 @@ const params=()=>({igv:(+el('pIgv').value||0)/100,det:(+el('pDet').value||0)/100
   renta:(+el('pRenta').value||0)/100,ret:(+el('pRet').value||0)/100,retMin:+el('pRetMin').value||0,
   uit:+el('pUit').value||0,lim:+el('pLim').value||0,t1:(+el('pT1').value||0)/100,t2:(+el('pT2').value||0)/100});
 
-const TABS=[['tab-d','p-d'],['tab-c','p-c'],['tab-p','p-p'],['tab-g','p-g'],['tab-e','p-e'],['tab-r','p-r'],['tab-x','p-x']];
+const TABS=[['tab-d','p-d'],['tab-c','p-c'],['tab-p','p-p'],['tab-g','p-g'],['tab-e','p-e'],['tab-f','p-f'],['tab-r','p-r'],['tab-x','p-x']];
 TABS.forEach(([t,p])=>el(t).addEventListener('click',()=>{
   TABS.forEach(([tt,pp])=>{const on=tt===t; el(tt).setAttribute('aria-selected',on); el(pp).classList.toggle('hidden',!on);});
-  if(p==='p-c')renderC(); else if(p==='p-g')renderG(); else if(p==='p-p')renderPlazos(); else if(p==='p-x')renderExpediente();
+  if(p==='p-c')renderC(); else if(p==='p-g')renderG(); else if(p==='p-p')renderPlazos(); else if(p==='p-x')renderExpediente(); else if(p==='p-f')renderFact();
   paint();
 }));
 
@@ -1470,6 +1482,77 @@ function renderPlazos(){
   autosave();
 }
 
+
+/* ---------- Facturación y cobranza (etapa 7 · Dinero) ----------
+   Por entregable: nroFactura, fechaFactura, fechaCobro + montoCobrado (depósito en cuenta
+   corriente, neto de detracción) y fechaDetr (depósito de la detracción en el Banco de la Nación).
+   e.cobrado se mantiene sincronizado: true solo cuando llegó todo.                         */
+const r2=x=>Math.round(x*100)/100;
+function factInfo(c,e){ const p=params(), v=+e.ingreso||0, det=v>700?r2(v*p.det):0, neto=r2(v-det);
+  const legacy=e.cobrado&&!e.fechaCobro&&!e.fechaDetr&&!(+e.montoCobrado);
+  const cob=legacy?neto:(e.fechaCobro?((+e.montoCobrado)||neto):(+e.montoCobrado||0));
+  const detOk=det===0||legacy||!!e.fechaDetr;
+  const pendCta=e.facturado?Math.max(0,r2(neto-cob)):0, pendDet=e.facturado&&!detOk?det:0;
+  const ff=parseD(e.fechaFactura), dias=ff?daysB(ff,today()):null;
+  let k='nofac';
+  if(e.facturado){ if(pendCta<1&&pendDet<1) k='ok'; else if(cob>0||(det>0&&detOk)) k='parcial'; else k='pend'; }
+  return {v,det,neto,cob,detOk,pendCta,pendDet,pend:r2(pendCta+pendDet),dias,k,legacy}; }
+function agingCol(d){ return d==null?['#EEF1F0','var(--muted)']:d<=30?['var(--green-soft)','var(--green)']:d<=60?['var(--gold-soft)','var(--gold)']:['var(--red-soft)','var(--red)']; }
+function factSync(e,c){ const i=factInfo(c,e); if(e.facturado&&!i.legacy) e.cobrado=i.k==='ok'; }
+function factTotales(){ const T={porFac:0,nPorFac:0,pendCta:0,pendDet:0,venc60:0,nPend:0,detDep:0};
+  state.consultancies.forEach(c=>c.entregables.forEach(e=>{ const i=factInfo(c,e);
+    if(!e.facturado&&e.conformidad&&i.v>0){ T.porFac+=i.v; T.nPorFac++; }
+    if(e.facturado){ T.pendCta+=i.pendCta; T.pendDet+=i.pendDet; if(i.pend>=1){ T.nPend++; if(i.dias>60) T.venc60+=i.pend; } if(i.det>0&&i.detOk) T.detDep+=i.det; } }));
+  T.detUso=(state.detrUso||[]).reduce((a,x)=>a+(+x.monto||0),0); T.detSaldo=T.detDep-T.detUso; return T; }
+function renderFact(){
+  const T=factTotales(), F=v=>f.format(v);
+  const kpi=(k,v,ch,cls)=>`<div class="kpi ${cls||''}"><div class="k">${k}</div><div class="v num">${v}</div><div class="kchip">${ch}</div></div>`;
+  el('f_kpis').innerHTML=kpi('Por facturar',F(T.porFac),T.nPorFac+' entregable(s) con conformidad')+kpi('Por cobrar en cuenta',F(T.pendCta),'neto de detracción','warn')+
+    kpi('Detracciones por recibir',F(T.pendDet),'en el Banco de la Nación')+kpi('Más de 60 días',F(T.venc60),'facturas sin cobrar',T.venc60>0?'bad':'')+kpi('Saldo de detracciones',F(T.detSaldo),'para pagar tributos');
+  el('cnt-f').textContent=T.nPend;
+  const pf=[], fa=[];
+  state.consultancies.forEach((c,ci)=>c.entregables.forEach((e,ei)=>{ const i=factInfo(c,e);
+    if(!e.facturado&&e.conformidad&&i.v>0) pf.push({c,e,ci,ei,i}); if(e.facturado) fa.push({c,e,ci,ei,i}); }));
+  el('f_porfac').innerHTML=pf.length?`<div style="overflow-x:auto"><table class="t"><thead><tr><th class="l">Consultoría</th><th class="l">Entregable</th><th class="l">Conformidad</th><th>Monto (incl. IGV)</th><th></th></tr></thead><tbody>${
+    pf.map(x=>`<tr><td class="l">${esc(x.c.nombre||'—')}</td><td class="l">${esc(x.e.desc||'—')}</td><td class="l">${fmtDO(parseD(x.e.conformidad))}</td><td class="num">${F(x.i.v)}</td><td><button class="tbtn" type="button" data-fact="facturar" data-c="${x.ci}" data-e="${x.ei}" style="padding:4px 10px;font-size:12px">Registrar factura</button></td></tr>`).join('')}</tbody></table></div>`
+    :'<div class="xempty" style="padding:10px">No hay entregables con conformidad pendientes de facturar.</div>';
+  const a=(x,fl)=>`data-c="${x.ci}" data-e="${x.ei}" data-ff="${fl}"`;
+  fa.sort((p,q)=>(q.i.pend>0)-(p.i.pend>0)||((q.i.dias||0)-(p.i.dias||0)));
+  el('f_fact').innerHTML=fa.length?`<div style="overflow-x:auto"><table class="t"><thead><tr><th class="l">Consultoría · entregable</th><th class="l">N° factura</th><th class="l">Fecha</th><th>Importes</th><th class="l">Depósito en cuenta (neto)</th><th class="l">Detracción depositada</th><th class="l">Estado</th></tr></thead><tbody>${
+    fa.map(x=>{ const i=x.i, e=x.e, ag=agingCol(i.pend>=1?i.dias:null);
+      const est=i.k==='ok'?'<span class="chip" style="background:var(--green-soft);color:var(--green)">Cobrado</span>'
+        :`<span class="chip" style="background:${ag[0]};color:${ag[1]};white-space:nowrap">${i.k==='parcial'?'Parcial · ':''}falta ${F(i.pend)}${i.dias!=null?' · '+i.dias+' d':''}</span>`;
+      return `<tr><td class="l" style="min-width:180px"><b>${esc(x.c.nombre||'—')}</b><div style="font-size:12px;color:var(--muted)">${esc(e.desc||'—')}</div></td>
+        <td class="l"><input class="txt" ${a(x,'nroFactura')} value="${esc(e.nroFactura||'')}" placeholder="E001-…" style="width:96px"></td>
+        <td class="l"><input class="txt" type="date" ${a(x,'fechaFactura')} value="${esc(e.fechaFactura||'')}"></td>
+        <td class="num" style="white-space:nowrap"><b>${F(i.v)}</b><div style="font-size:11.5px;color:var(--muted)">${i.det?'Detr. '+F(i.det)+'<br>Neto '+F(i.neto):'Sin detracción'}</div></td>
+        <td class="l" style="min-width:150px">${i.legacy?'<span style="font-size:12px;color:var(--muted)">Marcado cobrado</span>':`<div style="display:flex;flex-direction:column;gap:4px"><input class="txt" type="date" ${a(x,'fechaCobro')} value="${esc(e.fechaCobro||'')}" title="Fecha del depósito"><div class="cell" style="width:140px"><span class="pp">S/</span><input type="text" inputmode="decimal" class="money-inp" ${a(x,'montoCobrado')} value="${e.montoCobrado?fmtMoney(e.montoCobrado):''}" placeholder="${fmtMoney(i.neto)}" title="Monto depositado (vacío = el neto completo)"></div></div>`}</td>
+        <td class="l">${i.det?(i.legacy?'—':`<input class="txt" type="date" ${a(x,'fechaDetr')} value="${esc(e.fechaDetr||'')}" title="Fecha en que la entidad depositó la detracción">`):'<span style="font-size:12px;color:var(--muted)">No aplica</span>'}</td>
+        <td class="l">${est}</td></tr>`; }).join('')}</tbody></table></div>
+    <p class="sub" style="max-width:none;font-size:12px;margin-top:8px">La detracción (${(params().det*100).toFixed(0)}% en facturas de más de S/ 700) no es descuento: la entidad la deposita en la cuenta de detracciones de la empresa y sirve para pagar tributos. El color del estado indica la antigüedad de la factura: hasta 30 días, 31 a 60, más de 60.</p>`
+    :'<div class="xempty" style="padding:10px">Aún no hay facturas. Marca «Facturado» en el entregable o usa «Registrar factura» arriba.</div>';
+  const U=state.detrUso||[];
+  el('f_detr').innerHTML=`<div class="row"><span class="lbl">Detracciones depositadas por las entidades</span><span class="val num">${F(T.detDep)}</span></div>
+    <div class="row"><span class="lbl">Usado para pagar tributos</span><span class="val num">− ${F(T.detUso)}</span></div>
+    <div class="row" style="font-weight:700"><span class="lbl">Saldo estimado</span><span class="val num">${F(T.detSaldo)}</span></div>
+    <div class="sub-lbl" style="margin-top:10px">Pagos con la cuenta de detracciones</div>
+    <table class="t"><thead><tr><th class="l">Fecha</th><th class="l">Concepto</th><th>Monto</th><th></th></tr></thead><tbody>${
+      U.map((u,ui)=>`<tr><td class="l"><input class="txt" type="date" data-du="${ui}" data-ff="fecha" value="${esc(u.fecha||'')}"></td><td class="l"><input class="txt" data-du="${ui}" data-ff="concepto" value="${esc(u.concepto||'')}" placeholder="IGV de noviembre, renta…"></td><td><div class="cell"><span class="pp">S/</span><input type="text" inputmode="decimal" class="money-inp" data-du="${ui}" data-ff="monto" value="${fmtMoney(u.monto)}"></div></td><td><button class="del" type="button" data-fact="delU" data-u="${ui}" title="Quitar">×</button></td></tr>`).join('')||'<tr><td colspan="4" class="l" style="color:var(--muted);font-size:12.5px">Sin pagos registrados.</td></tr>'}</tbody></table>
+    <button class="addmini" type="button" data-fact="addU">+ Pago con detracciones</button>`;
+}
+(function(){ const box=el('p-f');
+  const upd=t=>{ if(t.dataset.du!==undefined){ const u=state.detrUso[+t.dataset.du]; if(!u) return false; u[t.dataset.ff]=t.classList.contains('money-inp')?parseMoney(t.value):t.value; return true; }
+    if(t.dataset.ff&&t.dataset.c!==undefined){ const c=state.consultancies[+t.dataset.c], e=c&&c.entregables[+t.dataset.e]; if(!e) return false;
+      e[t.dataset.ff]=t.classList.contains('money-inp')?parseMoney(t.value):t.value; factSync(e,c); return true; } return false; };
+  box.addEventListener('change',ev=>{ if(upd(ev.target)){ autosave(); renderFact(); paint(); } });
+  box.addEventListener('input',ev=>{ const t=ev.target; if(t.type!=='date'&&upd(t)) autosave(); });
+  box.addEventListener('click',ev=>{ const b=ev.target.closest('[data-fact]'); if(!b) return; const act=b.dataset.fact;
+    if(act==='facturar'){ const c=state.consultancies[+b.dataset.c], e=c.entregables[+b.dataset.e]; e.facturado=true; if(!e.fechaFactura) e.fechaFactura=todayISO(); factSync(e,c); autosave(); renderFact(); paint();
+      const i=el('f_fact').querySelector(`[data-c="${b.dataset.c}"][data-e="${b.dataset.e}"][data-ff="nroFactura"]`); if(i){ i.focus(); i.scrollIntoView({block:'center'}); } }
+    else if(act==='addU'){ state.detrUso.push({fecha:todayISO(),concepto:'',monto:0}); autosave(); renderFact(); }
+    else if(act==='delU'){ state.detrUso.splice(+b.dataset.u,1); autosave(); renderFact(); paint(); } });
+})();
+
 /* ---------- compute ---------- */
 function compute(){
   const p=params();
@@ -1575,6 +1658,7 @@ function renderDash(){
 /* ---------- paint ---------- */
 function paint(){
   const r=compute();
+  { const n=el('cnt-f'); if(n) n.textContent=factTotales().nPend; if(el('p-f')&&!el('p-f').classList.contains('hidden')) renderFact(); }
   const gv=1+r.p.igv;
   state.consultancies.forEach((c,ci)=>{
     const ing=c.entregables.reduce((a,e)=>a+(+e.ingreso||0),0)/gv;
@@ -1919,6 +2003,7 @@ function applyData(d){
     if(e.diasEntrega===undefined) e.diasEntrega='';
   });});
   state.consultancies.forEach(c=>{if(!c.expediente)c.expediente=[];});
+  if(!Array.isArray(state.detrUso)) state.detrUso=[];
   uid=1+Math.max(0,...[...state.consultancies.flatMap(c=>[c.id,...c.entregables.map(x=>x.id),...c.costos.map(x=>x.id),...c.entregables.flatMap(x=>(x.observaciones||[]).map(o=>o.id)),...(c.expediente||[]).map(x=>x.id)]),...state.general.map(g=>g.id)].filter(Number.isFinite));
   renderEmpresa();renderC();renderG();renderPlazos();paint();
   return true;
@@ -2202,7 +2287,8 @@ function renderHome(){
   el('h_xi').textContent=exp.contratos.filter(c=>!c.enlace||!c.enlaceContrato).length+exp.profesionales.filter(p=>!p.enlaceCV).length;
   let venc=0, porCob=0;
   state.consultancies.forEach(c=>c.entregables.forEach(e=>{ const st=entStatus(e,c.contrato&&c.contrato.inicio);
-    if(st.k==='vencido') venc++; if(e.facturado&&!e.cobrado) porCob+=(+e.ingreso||0); }));
+    if(st.k==='vencido') venc++; }));
+  { const T=factTotales(); porCob=T.pendCta+T.pendDet; }
   el('h_gc').textContent=state.consultancies.length;
   el('h_ms').textContent=mkt.empresas.filter(esSocio).length; el('h_mc').textContent=mkt.empresas.filter(esComp).length;
   el('h_mh').textContent=mkt.empresas.reduce((a,e)=>a+e.historial.length,0);
