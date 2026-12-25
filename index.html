@@ -424,6 +424,39 @@
 .vsec-tipo .vchips{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
 .vsec-tipo .vch{width:100%;justify-content:space-between;text-align:left;border-radius:10px;padding:9px 12px;min-height:40px}
 .vsec-tipo .vch-n{flex:none;min-width:30px;text-align:center}
+
+/* ---- Expediente ---- */
+.xphase{margin-bottom:24px}
+.xphase-title{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.13em;text-transform:uppercase;color:var(--inst);font-weight:600;padding:10px 16px;background:#F2F6F5;border:1px solid var(--hair);border-radius:8px 8px 0 0;border-bottom:none;display:flex;align-items:center;gap:8px}
+.xphase-body{border:1px solid var(--hair);border-radius:0 0 8px 8px;background:#fff;overflow:hidden}
+.xevent{display:grid;grid-template-columns:120px 1fr auto;gap:0;border-bottom:1px solid var(--hair);align-items:stretch}
+.xevent:last-child{border-bottom:none}
+.xevent-date{padding:10px 12px;font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--muted);border-right:1px solid var(--hair);display:flex;align-items:center;justify-content:center;text-align:center;background:var(--field)}
+.xevent-body{padding:10px 14px;display:flex;flex-direction:column;gap:4px}
+.xevent-type{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.xevent-desc{font-size:13.5px;color:var(--ink)}
+.xevent-ref{font-size:12px;color:var(--muted)}
+.xevent-amt{font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600;padding:10px 14px;display:flex;align-items:center;border-left:1px solid var(--hair)}
+.xevent-del{padding:8px;display:flex;align-items:center;border-left:1px solid var(--hair)}
+.xtype-envio{color:#1F5FA8}
+.xtype-recibo{color:#2E9B3E}
+.xtype-cobro{color:#00684F}
+.xtype-pago{color:#E07020}
+.xtype-contrato{color:#C2185B}
+.xtype-propuesta{color:#66645C}
+.xtype-proceso{color:#66645C}
+.xadd-form{background:var(--field);border:1px dashed var(--hair);border-radius:8px;padding:14px 16px;margin-top:8px;display:grid;grid-template-columns:140px 1fr 120px 110px 32px;gap:8px;align-items:end}
+.xadd-form label{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);display:block;margin-bottom:4px}
+.xadd-form input,.xadd-form select,.xadd-form textarea{font-family:inherit;font-size:13px;border:1px solid var(--hair);border-radius:5px;padding:6px 8px;width:100%;background:#fff}
+.xadd-form textarea{resize:vertical;min-height:34px}
+.xempty{padding:28px 16px;text-align:center;color:var(--muted);font-size:13px}
+.xphase-open{cursor:pointer;user-select:none}
+.xphase-open::after{content:'▾';margin-left:auto;font-size:14px}
+.xphase-open.xcollapsed::after{content:'▸'}
+.xstatus{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;margin-left:8px}
+.xstatus-done{background:var(--green-soft);color:var(--green)}
+.xstatus-pend{background:var(--gold-soft);color:var(--gold)}
+@media(max-width:680px){.xevent{grid-template-columns:90px 1fr auto}.xadd-form{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
@@ -483,6 +516,7 @@
     </div>
     <div class="toolbar"><button class="tbtn" type="button" data-logout>⎋ Salir</button></div>
   </div>
+  <button type="button" id="homeHab" data-go="empresa" style="display:block;width:100%;text-align:left;border:0;background:none;padding:0;margin:0 0 14px;cursor:pointer;font:inherit"></button>
   <div class="modgrid">
     <button type="button" class="modcard" data-go="licitaciones">
       <span class="eyebrow">Módulo ①</span>
@@ -513,10 +547,10 @@
       <span class="mgo" style="background:var(--purple)">Entrar</span>
     </button>
     <button type="button" class="modcard" data-go="empresa" style="border-top-color:var(--slate)">
-      <span class="eyebrow" style="color:var(--slate)">Módulo ⑤</span>
-      <span class="mt">Documentos de la empresa</span>
+      <span class="eyebrow" style="color:var(--slate)">Módulo ⑤ · Etapa 0</span>
+      <span class="mt">Empresa habilitada y documentos</span>
       <span class="md">Datos legales del postor y documentos de la empresa (constitución, RUC, vigencia de poder, RNP…) con su vencimiento y enlace.</span>
-      <span class="mstats"><span class="mstat"><span>Documentos</span><b id="h_ed">0</b></span><span class="mstat"><span>Vencidos o por vencer</span><b id="h_ev" style="color:var(--red)">0</b></span><span class="mstat"><span>Sin enlace</span><b id="h_es" style="color:var(--gold)">0</b></span></span>
+      <span class="mstats"><span class="mstat"><span>Estado</span><b id="h_hab">—</b></span><span class="mstat"><span>Documentos</span><b id="h_ed">0</b></span><span class="mstat"><span>Vencidos o por vencer</span><b id="h_ev" style="color:var(--red)">0</b></span><span class="mstat"><span>Sin enlace</span><b id="h_es" style="color:var(--gold)">0</b></span></span>
       <span class="mgo" style="background:var(--slate)">Entrar</span>
     </button>
   </div>
@@ -666,8 +700,8 @@
 <div class="wrap hidden" id="modEmp">
   <div class="modhead">
     <div class="htitle">
-      <div class="eyebrow" style="color:var(--slate)">Wasichiq · Módulo ⑤ Documentos de la empresa</div>
-      <h1>Documentos de la empresa</h1>
+      <div class="eyebrow" style="color:var(--slate)">Wasichiq · Módulo ⑤ · Etapa 0 del ciclo</div>
+      <h1>Empresa habilitada y documentos</h1>
       <p class="sub">Datos legales del postor y documentos que suelen pedir las bases o la firma del contrato. Los archivos quedan donde estén (Drive u otro); aquí se guarda el enlace y la fecha de vencimiento.</p>
     </div>
     <div class="toolbar">
@@ -676,6 +710,7 @@
       <button class="tbtn" type="button" data-logout>⎋ Salir</button>
     </div>
   </div>
+  <div class="panel"><div class="panel-h">Etapa 0 · ¿La empresa puede postular?</div><div class="panel-b" id="ehab"></div></div>
   <div class="panel"><div class="panel-h">Datos legales del postor</div><div class="panel-b" id="edatos"></div></div>
   <div class="panel"><div class="panel-h">Documentos</div><div class="panel-b">
     <div class="exportbar" style="margin:0 0 10px">
@@ -731,6 +766,7 @@
     <button class="tab" id="tab-g" role="tab" aria-selected="false" aria-controls="p-g">Otros movimientos<span class="cnt" id="cnt-g">0</span></button>
     <button class="tab" id="tab-e" role="tab" aria-selected="false" aria-controls="p-e">Entregables<span class="cnt" id="cnt-e">0</span></button>
     <button class="tab" id="tab-r" role="tab" aria-selected="false" aria-controls="p-r">Resumen e impuestos</button>
+    <button class="tab" id="tab-x" role="tab" aria-selected="false" aria-controls="p-x">Expediente</button>
   </div>
 
   <!-- ============ CONSULTORÍAS ============ -->
@@ -892,6 +928,18 @@
         <p class="note">El IGV y las retenciones se declaran y pagan <b>cada mes</b>; el pago a cuenta de Renta es un adelanto que se descuenta del impuesto anual.</p>
       </div>
     </div>
+  </section>
+
+  <!-- ============ EXPEDIENTE ============ -->
+  <section id="p-x" role="tabpanel" aria-labelledby="tab-x" class="hidden">
+    <p class="hint">Trazabilidad completa del ciclo de vida de cada consultoría: desde la búsqueda del proceso hasta el cobro final y los pagos a profesionales.</p>
+    <div class="panel" style="margin-bottom:12px">
+      <div class="panel-b" style="padding:12px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <label style="font-size:13px;font-weight:600;color:var(--muted)">Consultoría:</label>
+        <select id="xSel" style="border:1px solid var(--hair);border-radius:6px;padding:6px 10px;font-size:13.5px;font-family:inherit;background:#fff;min-width:260px;max-width:100%;cursor:pointer"></select>
+      </div>
+    </div>
+    <div id="xWrap"></div>
   </section>
 
   <!-- ============ TABLERO GERENCIAL ============ -->
@@ -1164,10 +1212,10 @@ const params=()=>({igv:(+el('pIgv').value||0)/100,det:(+el('pDet').value||0)/100
   renta:(+el('pRenta').value||0)/100,ret:(+el('pRet').value||0)/100,retMin:+el('pRetMin').value||0,
   uit:+el('pUit').value||0,lim:+el('pLim').value||0,t1:(+el('pT1').value||0)/100,t2:(+el('pT2').value||0)/100});
 
-const TABS=[['tab-d','p-d'],['tab-c','p-c'],['tab-p','p-p'],['tab-g','p-g'],['tab-e','p-e'],['tab-r','p-r']];
+const TABS=[['tab-d','p-d'],['tab-c','p-c'],['tab-p','p-p'],['tab-g','p-g'],['tab-e','p-e'],['tab-r','p-r'],['tab-x','p-x']];
 TABS.forEach(([t,p])=>el(t).addEventListener('click',()=>{
   TABS.forEach(([tt,pp])=>{const on=tt===t; el(tt).setAttribute('aria-selected',on); el(pp).classList.toggle('hidden',!on);});
-  if(p==='p-c')renderC(); else if(p==='p-g')renderG(); else if(p==='p-p')renderPlazos();
+  if(p==='p-c')renderC(); else if(p==='p-g')renderG(); else if(p==='p-p')renderPlazos(); else if(p==='p-x')renderExpediente();
   paint();
 }));
 
@@ -1641,6 +1689,140 @@ el('pwrap').addEventListener('change',e=>{if(e.target.dataset.f){setField(e.targ
 document.addEventListener('focus',e=>{ if(e.target.classList.contains('money-inp')){ const raw=parseMoney(e.target.value); e.target.value=raw||''; e.target.select(); } },true);
 document.addEventListener('blur',e=>{ if(e.target.classList.contains('money-inp')){ const raw=parseMoney(e.target.value); e.target.value=raw?fmtMoney(raw):''; } },true);
 
+/* ---------- Expediente ---------- */
+const X_FASES=[
+  {key:'proceso',   icon:'🔍', label:'Proceso de selección',  types:['proceso']},
+  {key:'propuesta', icon:'📋', label:'Postulación y propuesta', types:['propuesta']},
+  {key:'contrato',  icon:'✍️',  label:'Firma de contrato',      types:['contrato']},
+  {key:'ejecucion', icon:'📂', label:'Ejecución de entregables', types:['envio','recibo','obs','lev','conformidad']},
+  {key:'factura',   icon:'🧾', label:'Facturación y cobro',    types:['factura','cobro']},
+  {key:'pagos',     icon:'👷', label:'Pagos a profesionales',  types:['pago']},
+];
+const X_TYPES={
+  proceso:   {label:'Proceso encontrado',   color:'xtype-proceso',  hasAmt:false},
+  propuesta: {label:'Propuesta presentada', color:'xtype-propuesta', hasAmt:true},
+  contrato:  {label:'Contrato / O/S firmado',color:'xtype-contrato', hasAmt:true},
+  envio:     {label:'📤 Envío a SEDAPAR',    color:'xtype-envio',    hasAmt:false},
+  recibo:    {label:'📥 Recibido de SEDAPAR',color:'xtype-recibo',   hasAmt:false},
+  obs:       {label:'🔴 Observación recibida',color:'xtype-pago',   hasAmt:false},
+  lev:       {label:'✅ Levantamiento enviado',color:'xtype-envio', hasAmt:false},
+  conformidad:{label:'✔ Conformidad parcial',color:'xtype-cobro',  hasAmt:false},
+  factura:   {label:'🧾 Factura emitida',    color:'xtype-contrato', hasAmt:true},
+  cobro:     {label:'💰 Cobro recibido',      color:'xtype-cobro',   hasAmt:true},
+  pago:      {label:'👷 Pago a profesional',  color:'xtype-pago',    hasAmt:true},
+};
+
+function renderExpediente(){
+  const cons=state.consultancies;
+  const sel=el('xSel');
+  const prevIdx=+sel.value||0;
+  sel.innerHTML=cons.length?cons.map((c,i)=>`<option value="${i}">${esc(c.nombre||'(sin nombre)')}</option>`).join(''):'<option value="">— sin consultorías —</option>';
+  if(cons.length&&prevIdx<cons.length) sel.value=prevIdx;
+  const ci=+sel.value; const c=cons[ci];
+  const wrap=el('xWrap');
+  if(!c){wrap.innerHTML='<p class="hint">Agrega una consultoría primero en la pestaña Consultorías.</p>';return;}
+  if(!c.expediente)c.expediente=[];
+  const evs=c.expediente;
+
+  let html='';
+  X_FASES.forEach(fase=>{
+    const fevs=evs.filter(e=>fase.types.includes(e.tipo)).sort((a,b)=>(a.fecha||'').localeCompare(b.fecha||''));
+    const done=fase.key==='ejecucion'?fevs.some(e=>e.tipo==='conformidad'):fevs.length>0;
+    html+=`<div class="xphase">
+      <div class="xphase-title xphase-open" data-fase="${fase.key}">${fase.icon} ${fase.label}
+        ${fevs.length?`<span class="xstatus ${done?'xstatus-done':'xstatus-pend'}">${done?'✓ completado':'en curso'}</span>`:''}
+      </div>
+      <div class="xphase-body" data-fasebody="${fase.key}">`;
+    if(fevs.length){
+      fevs.forEach(ev=>{
+        const xt=X_TYPES[ev.tipo]||{label:ev.tipo,color:'',hasAmt:false};
+        html+=`<div class="xevent">
+          <div class="xevent-date">${ev.fecha?fmtD(ev.fecha):'—'}</div>
+          <div class="xevent-body">
+            <span class="xevent-type ${xt.color}">${xt.label}</span>
+            ${ev.desc?`<span class="xevent-desc">${esc(ev.desc)}</span>`:''}
+            ${ev.ref?`<span class="xevent-ref">Ref: ${esc(ev.ref)}</span>`:''}
+            ${ev.prof?`<span class="xevent-ref">Profesional: ${esc(ev.prof)}</span>`:''}
+          </div>
+          ${xt.hasAmt&&ev.monto?`<div class="xevent-amt num">S/ ${fmtMoney(ev.monto)}</div>`:'<div class="xevent-amt" style="min-width:0;padding:0;border:none"></div>'}
+          <div class="xevent-del"><button class="del" data-act="delX" data-ci="${ci}" data-xid="${ev.id}" title="Eliminar">×</button></div>
+        </div>`;
+      });
+    } else {
+      html+=`<div class="xempty">Sin eventos registrados en esta fase</div>`;
+    }
+    // Add form for this phase
+    const tOpts=fase.types.map(t=>`<option value="${t}">${(X_TYPES[t]||{label:t}).label}</option>`).join('');
+    const needsAmt=true; // show always, hide via JS on change
+    html+=`<div class="xadd-form" style="margin:8px;border-radius:6px">
+      <div>
+        <label>Tipo</label>
+        <select data-xform="${fase.key}" data-xf="tipo" class="xtype-sel">${tOpts}</select>
+      </div>
+      <div>
+        <label>Descripción / Detalle</label>
+        <input type="text" data-xform="${fase.key}" data-xf="desc" placeholder="Nombre del documento, nota…">
+      </div>
+      <div>
+        <label>Fecha</label>
+        <input type="date" data-xform="${fase.key}" data-xf="fecha">
+      </div>
+      <div>
+        <label>Monto (S/)</label>
+        <input type="text" inputmode="decimal" data-xform="${fase.key}" data-xf="monto" placeholder="0.00" class="x-monto">
+      </div>
+      <div style="display:flex;align-items:flex-end">
+        <button class="tbtn" style="background:var(--inst);color:#fff;border-color:var(--inst);padding:7px 14px" data-act="addX" data-ci="${ci}" data-fase="${fase.key}">+</button>
+      </div>
+    </div>
+    ${fase.key==='ejecucion'?`<div style="padding:4px 8px 10px"><input type="text" data-xform="${fase.key}" data-xf="ref" placeholder="Referencia (N° informe, carta…)" style="width:48%;font-family:inherit;font-size:13px;border:1px solid var(--hair);border-radius:5px;padding:6px 8px;background:#fff;margin-right:8px"><input type="text" data-xform="${fase.key}" data-xf="prof" placeholder="Profesional responsable" style="width:calc(48% - 8px);font-family:inherit;font-size:13px;border:1px solid var(--hair);border-radius:5px;padding:6px 8px;background:#fff"></div>`:
+      fase.key==='pagos'?`<div style="padding:4px 8px 10px"><input type="text" data-xform="${fase.key}" data-xf="prof" placeholder="Nombre del profesional" style="width:100%;font-family:inherit;font-size:13px;border:1px solid var(--hair);border-radius:5px;padding:6px 8px;background:#fff"></div>`:''}
+      </div>
+    </div>`;
+  });
+
+  wrap.innerHTML=html;
+
+  // Collapse toggle
+  wrap.querySelectorAll('.xphase-open').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      const fb=wrap.querySelector(`[data-fasebody="${btn.dataset.fase}"]`);
+      const col=fb.style.display==='none';
+      fb.style.display=col?'':'none';
+      btn.classList.toggle('xcollapsed',!col);
+    });
+  });
+
+  // Selector update
+  sel.onchange=()=>renderExpediente();
+}
+
+// Handle addX / delX
+document.addEventListener('click',e2=>{
+  if(e2.target.dataset.act==='addX'){
+    const ci=+e2.target.dataset.ci;
+    const fase=e2.target.dataset.fase;
+    const form=el('xWrap').querySelectorAll(`[data-xform="${fase}"]`);
+    const get=f=>{for(const x of form){if(x.dataset.xf===f)return x.value.trim();}return '';};
+    const tipo=get('tipo')||X_FASES.find(f=>f.key===fase)?.types[0]||fase;
+    const desc=get('desc'); const fecha=get('fecha');
+    const montoRaw=parseMoney(get('monto'));
+    const ref=get('ref'); const prof=get('prof');
+    if(!desc&&!fecha&&!montoRaw){alert('Completa al menos descripción o fecha.');return;}
+    if(!state.consultancies[ci].expediente)state.consultancies[ci].expediente=[];
+    state.consultancies[ci].expediente.push({id:nid(),tipo,fecha,desc,ref,prof,monto:montoRaw||0});
+    autosave();sbSchedulePush();
+    renderExpediente();
+  }
+  if(e2.target.dataset.act==='delX'){
+    const ci=+e2.target.dataset.ci; const xid=+e2.target.dataset.xid;
+    const c=state.consultancies[ci];
+    c.expediente=c.expediente.filter(e=>e.id!==xid);
+    autosave();sbSchedulePush();
+    renderExpediente();
+  }
+});
+
 /* ---------- add / remove ---------- */
 document.addEventListener('click',e=>{
   const a=e.target.dataset.act; if(!a)return;
@@ -1682,7 +1864,7 @@ document.addEventListener('click',e=>{
 });
 function addContract(){
   state.consultancies.push({id:nid(),nombre:'Nueva consultoría',cliente:'',contrato:{},
-    entregables:[{id:nid(),desc:'',mes:'',ingreso:0,fechaInicio:'',diasEntrega:'',fechaEnt:'',conformidad:'',fechaFactura:'',enlaceEnt:'',enlaceAprob:'',facturado:false,cobrado:false,observaciones:[]}],costos:[]});
+    entregables:[{id:nid(),desc:'',mes:'',ingreso:0,fechaInicio:'',diasEntrega:'',fechaEnt:'',conformidad:'',fechaFactura:'',enlaceEnt:'',enlaceAprob:'',facturado:false,cobrado:false,observaciones:[]}],costos:[],expediente:[]});
   renderC();renderPlazos();paint();
 }
 el('addC').addEventListener('click',addContract);
@@ -1735,7 +1917,8 @@ function applyData(d){
     if(e.fechaInicio===undefined) e.fechaInicio='';
     if(e.diasEntrega===undefined) e.diasEntrega='';
   });});
-  uid=1+Math.max(0,...[...state.consultancies.flatMap(c=>[c.id,...c.entregables.map(x=>x.id),...c.costos.map(x=>x.id),...c.entregables.flatMap(x=>(x.observaciones||[]).map(o=>o.id))]),...state.general.map(g=>g.id)].filter(Number.isFinite));
+  state.consultancies.forEach(c=>{if(!c.expediente)c.expediente=[];});
+  uid=1+Math.max(0,...[...state.consultancies.flatMap(c=>[c.id,...c.entregables.map(x=>x.id),...c.costos.map(x=>x.id),...c.entregables.flatMap(x=>(x.observaciones||[]).map(o=>o.id)),...(c.expediente||[]).map(x=>x.id)]),...state.general.map(g=>g.id)].filter(Number.isFinite));
   renderEmpresa();renderC();renderG();renderPlazos();paint();
   return true;
 }
@@ -2011,6 +2194,7 @@ function renderHome(){
   const s=authGet()||{};
   el('homeUser').textContent=s.email?('Sesión: '+s.email):'';
   el('homeEmp').textContent=empRazon()||'Wasichiq';
+  { const v=habVerdict(); el('homeHab').innerHTML=habBox(v,true); el('h_hab').textContent=v.t; el('h_hab').style.color=HAB_COL[v.k][1]; }
   el('h_ed').textContent=emp.docs.length; el('h_ev').textContent=emp.docs.filter(docAtencion).length; el('h_es').textContent=emp.docs.filter(d=>!d.enlace).length;
   el('h_xc').textContent=exp.contratos.length;
   el('h_xp').textContent=exp.profesionales.length;
@@ -2581,7 +2765,8 @@ function renderLEval(p){
   const e=evalProc(p), s=SEM[e.k];
   el('lsemh').innerHTML=semChip(e.k)+`<span class="chip" style="background:#EEF1F0;color:var(--ink)">${ETAPAS[p.etapa]}</span>`+
     (isSedapar(p)?'<span class="chip" style="background:var(--purple-soft);color:var(--purple)">SEDAPAR · trabajar solo con información pública</span>':'');
-  el('ldict').innerHTML=`<div style="background:${s[2]};border:1px solid ${s[1]};border-radius:9px;padding:11px 13px;font-size:14px;color:var(--ink)"><b style="color:${s[3]}">Dictamen: ${s[0]}.</b> ${esc(e.txt)}${e.socios.length?`<div style="margin-top:6px;font-size:13px"><b>Socios registrados que podrían cubrir la brecha:</b> ${e.socios.map(esc).join(', ')}</div>`:''}</div>`;
+  const hv=habVerdict();
+  el('ldict').innerHTML=(hv.k!=='verde'?`<div style="margin-bottom:8px">${habBox(hv)}</div>`:'')+`<div style="background:${s[2]};border:1px solid ${s[1]};border-radius:9px;padding:11px 13px;font-size:14px;color:var(--ink)"><b style="color:${s[3]}">Dictamen: ${s[0]}.</b> ${esc(e.txt)}${e.socios.length?`<div style="margin-top:6px;font-size:13px"><b>Socios registrados que podrían cubrir la brecha:</b> ${e.socios.map(esc).join(', ')}</div>`:''}</div>`;
   el('lcomp').innerHTML=e.rows.length?`<div style="overflow-x:auto"><table class="t"><thead><tr><th class="l">Requisito</th><th class="l">Exigido</th><th class="l">Wasichiq tiene</th><th class="l">Resultado</th></tr></thead><tbody>${
     e.rows.map(r=>`<tr><td class="l">${r.req}</td><td class="l">${r.exig}</td><td class="l">${r.tiene}</td><td class="l"><span class="chip" style="background:${r.ok?'var(--green-soft)':'var(--red-soft)'};color:${r.ok?'var(--green)':'var(--red)'}">${r.res}</span></td></tr>`).join('')}</tbody></table></div>
     <p class="sub" style="max-width:none;font-size:12px;margin-top:8px">Se usa la experiencia acreditable (con constancia y según el % de participación en consorcios) y los años de cada profesional sin superposiciones. Cada profesional se asigna a un solo cargo.</p>`
@@ -3249,6 +3434,7 @@ const DOC_TIPOS=[
   {t:'DNI del representante legal',cat:'Representante legal',kw:/\bdni\b/i},
   {t:'Estados financieros',cat:'Financieros',kw:/estados financieros/i},
   {t:'Constancia de cuenta bancaria (CCI)',cat:'Financieros',kw:/\bcci\b|cuenta bancaria|cuenta interbancaria/i},
+  {t:'Constancia de cuenta de detracciones (Banco de la Nación)',cat:'Financieros',kw:/detracci/i},
   {t:'Póliza de seguro',cat:'Financieros',kw:/p[oó]liza/i},
   {t:'Otro documento',cat:'Otros',kw:null}];
 const DOC_CATS=[...new Set(DOC_TIPOS.map(x=>x.cat))];
@@ -3261,6 +3447,7 @@ function empNorm(d){
   const s=v=>typeof v==='string'?v:(v==null?'':String(v)); const arr=v=>Array.isArray(v)?v:[]; const da=(d.datos&&typeof d.datos==='object')?d.datos:{};
   return { datos:{razon:s(da.razon),ruc:s(da.ruc),domicilio:s(da.domicilio),partida:s(da.partida),oficina:s(da.oficina),constitucion:s(da.constitucion),
       repNombre:s(da.repNombre),repDni:s(da.repDni),repCargo:s(da.repCargo),correo:s(da.correo),telefono:s(da.telefono)},
+    hab:habNorm(d.hab),
     docs:arr(d.docs).map(x=>({id:s(x.id)||eid(),tipo:docTipo(s(x.tipo)).t,nombre:s(x.nombre),emision:s(x.emision),vence:s(x.vence),enlace:s(x.enlace),notas:s(x.notas)})),
     _updated:+d._updated||0 };
 }
@@ -3322,6 +3509,88 @@ function ckDoc(item){
     :`<span class="chip" title="${esc(best.tipo)}" style="background:var(--gold-soft);color:var(--gold);white-space:nowrap">En ⑤ sin enlace</span>`;
 }
 
+
+/* ---------- Etapa 0 · Empresa habilitada ----------
+   Estado del RUC y del RNP (lo que se ve en SUNAT y en el RNP) más los documentos
+   que se piden al postular o al firmar. Da un semáforo: rojo = no puede postular
+   ni firmar; amarillo = puede, con pendientes; verde = habilitada.            */
+const RUC_ESTADOS=['Activo','Suspensión temporal','Baja provisional','Baja provisional por oficio','Baja definitiva','Baja definitiva por oficio'];
+const RUC_COND=['Habido','No habido','No hallado','Pendiente'];
+const HAB_CAMPOS=['rucEstado','rucBaja','rucCond','rucConsulta','cpe','rnpBienes','rnpServ','rnpCO','rnpCOAlc','rnpCODet','rnpConsulta','sancion','sancionConsulta'];
+function habNorm(h){ h=(h&&typeof h==='object')?h:{}; const o={}; ['rucEstado','rucBaja','rucCond','rucConsulta','cpe','rnpBienes','rnpServ','rnpCO','rnpCOAlc','rnpCODet','rnpConsulta','sancion','sancionConsulta'].forEach(k=>o[k]=typeof h[k]==='string'?h[k]:''); return o; }
+const HAB_DOCS=['Vigencia de poder del representante legal','Constancia de no adeudo o de no tener deuda coactiva','DNI del representante legal','Partida registral o certificado literal (SUNARP)','Constancia de cuenta bancaria (CCI)','Constancia de cuenta de detracciones (Banco de la Nación)'];
+function habChecks(){
+  const h=emp.hab||habNorm({}), hoy=today(), R=[];
+  const edad=iso=>{ const d=parseD(iso); return d?daysB(d,hoy):null; };
+  const add=(req,e,txt,acc)=>R.push({req,e,txt,acc:acc||''});
+  /* RUC */
+  if(!h.rucEstado) add('RUC activo','amar','Sin registrar','Consulta el RUC en SUNAT y anota estado y condición.');
+  else if(h.rucEstado!=='Activo') add('RUC activo','rojo',h.rucEstado+(h.rucBaja?' desde '+fdl(parseD(h.rucBaja)):''),'Reactivar el RUC en SUNAT. Con el RUC de baja no puede firmar contratos y sus comprobantes no dan crédito fiscal.');
+  else add('RUC activo','verde','Activo','');
+  if(!h.rucCond) add('Domicilio habido','amar','Sin registrar','Anota la condición que muestra la consulta RUC.');
+  else if(h.rucCond!=='Habido') add('Domicilio habido','rojo',h.rucCond,'Regularizar el domicilio fiscal en SUNAT.');
+  else add('Domicilio habido','verde','Habido','');
+  if(h.rucEstado){ const n=edad(h.rucConsulta);
+    if(n===null||n>30) R[R.length-1].acc=(R[R.length-1].acc?R[R.length-1].acc+' ':'')+(n===null?'Anota la fecha de la consulta.':'La última consulta es de hace '+n+' días: vuelve a consultar.'), R.forEach(r=>{ if(r.req.startsWith('RUC')||r.req.startsWith('Domicilio')) if(r.e==='verde') r.e='amar'; }); }
+  /* comprobantes */
+  if(h.cpe==='si') add('Emite facturas electrónicas','verde','Sí','');
+  else if(h.cpe==='no') add('Emite facturas electrónicas','rojo','No','Afiliarse a la emisión electrónica en SUNAT: sin factura electrónica la entidad no puede pagar.');
+  else add('Emite facturas electrónicas','amar','Sin registrar','Verifica en la consulta RUC si figura como emisor electrónico.');
+  /* RNP */
+  const rnpN=edad(h.rnpConsulta), rnpViejo=rnpN===null||rnpN>90;
+  if(h.rnpServ==='si') add('RNP · servicios','verde','Vigente','');
+  else if(h.rnpServ==='no') add('RNP · servicios','rojo','No vigente','Inscribirse o reactivar el capítulo de servicios en el RNP.');
+  else add('RNP · servicios','amar','Sin registrar','Revisa la constancia del RNP.');
+  if(h.rnpCO==='si'){
+    if(h.rnpCOAlc==='menores') add('RNP · consultor de obras','amar','Vigente, solo contratos menores'+(h.rnpCODet?' · '+h.rnpCODet:''),'Para concursos de consultoría de obras debe acreditar experiencia en el RNP y obtener categorías en la especialidad que pida la convocatoria.');
+    else add('RNP · consultor de obras','verde','Vigente'+(h.rnpCODet?' · '+h.rnpCODet:''),'Compara las especialidades y categorías con las que pide cada convocatoria.');
+  } else if(h.rnpCO==='no') add('RNP · consultor de obras','amar','No inscrito','Solo hace falta para consultorías de obra (estudios, expedientes, supervisión).');
+  else add('RNP · consultor de obras','amar','Sin registrar','Revisa la constancia del RNP.');
+  if(rnpViejo&&(h.rnpServ||h.rnpCO)) R.filter(r=>r.req.startsWith('RNP')).forEach(r=>{ if(r.e==='verde') r.e='amar'; r.acc=(r.acc?r.acc+' ':'')+(rnpN===null?'Anota la fecha de la constancia.':'La constancia es de hace '+rnpN+' días: imprime una nueva.'); });
+  /* sanciones */
+  if(h.sancion==='no') add('Sin sanción ni inhabilitación','verde','No registra'+(h.sancionConsulta?' (consulta '+fdl(parseD(h.sancionConsulta))+')':''),'');
+  else if(h.sancion==='si') add('Sin sanción ni inhabilitación','rojo','Inhabilitada','No puede postular mientras dure la sanción.');
+  else add('Sin sanción ni inhabilitación','amar','Sin verificar','Consulta el registro de proveedores sancionados.');
+  /* datos y documentos */
+  const f=empFaltan();
+  add('Datos del postor completos',f.length?'amar':'verde',f.length?'Faltan: '+f.join(', '):'Completos',f.length?'Complétalos abajo: los anexos en Word los usan.':'');
+  const falta=[], venc=[];
+  HAB_DOCS.forEach(t=>{ const ds=emp.docs.filter(d=>d.tipo===t&&d.enlace); if(!ds.length) falta.push(t); else if(ds.every(docAtencion)) venc.push(t); });
+  add('Documentos para postular y firmar',(falta.length||venc.length)?'amar':'verde',
+    (falta.length?'Sin archivo: '+falta.join('; '):'')+(venc.length?(falta.length?'. ':'')+'Vencidos o por vencer: '+venc.join('; '):'')||'Todos con archivo y vigentes',
+    (falta.length||venc.length)?'Cárgalos en la lista de documentos con su enlace. La vigencia de poder se pide reciente: sácala cuando haya una oferta.':'');
+  return R;
+}
+function habVerdict(){ const R=habChecks(), rojo=R.filter(r=>r.e==='rojo'), amar=R.filter(r=>r.e==='amar');
+  const h=emp.hab||{}; if(!rojo.length&&(!h.rucEstado||!h.rnpServ)) return {k:'amar',t:'Sin verificar',txt:'Registra el estado del RUC y del RNP para saber si la empresa puede postular.',R,rojo,amar};
+  if(rojo.length) return {k:'rojo',t:'No habilitada',txt:'No puede postular ni firmar contratos hasta resolver: '+rojo.map(r=>r.req+' ('+r.txt.charAt(0).toLowerCase()+r.txt.slice(1)+')').join('; ')+'.',R,rojo,amar};
+  if(amar.length) return {k:'amar',t:'Habilitada con pendientes',txt:'Puede postular, pero revisa: '+amar.map(r=>r.req).join('; ')+'.',R,rojo,amar};
+  return {k:'verde',t:'Habilitada',txt:'La empresa puede postular y firmar contratos.',R,rojo,amar}; }
+const HAB_COL={rojo:['var(--red-soft)','var(--red)','●'],amar:['var(--gold-soft)','var(--gold)','●'],verde:['var(--green-soft)','var(--green)','●']};
+function habBox(v,compact){ const c=HAB_COL[v.k];
+  return `<div style="background:${c[0]};border-left:5px solid ${c[1]};border-radius:9px;padding:11px 14px;font-size:14px;color:var(--ink)"><b style="color:${c[1]}">${c[2]} Etapa 0 · ${v.t==='Sin verificar'?'Habilitación sin verificar':'Empresa '+esc(v.t.toLowerCase())}.</b> ${esc(v.txt)}${compact?' <span style="color:var(--muted);font-size:12.5px">Ver en ⑤ →</span>':''}</div>`; }
+function renderHab(){
+  const h=emp.hab, a='data-eh';
+  const sel=(k,lbl,opts,ph)=>`<div class="xf"><label for="eh-${k}">${lbl}</label><select class="sl" id="eh-${k}" ${a}="${k}"><option value="">${ph||'—'}</option>${opts.map(o=>{ const [v,t]=Array.isArray(o)?o:[o,o]; return `<option value="${esc(v)}"${h[k]===v?' selected':''}>${esc(t)}</option>`; }).join('')}</select></div>`;
+  const dt=(k,lbl)=>`<div class="xf"><label for="eh-${k}">${lbl}</label><input class="txt" type="date" id="eh-${k}" ${a}="${k}" value="${esc(h[k])}"></div>`;
+  const sn=[['si','Sí'],['no','No']], vig=[['si','Vigente'],['no','No vigente']];
+  el('ehab').innerHTML=`<div id="ehabv"></div><div id="ehabt" style="margin-top:12px"></div>
+    <div class="sub-lbl" style="margin-top:14px">Según la consulta RUC de SUNAT</div>
+    <div class="xgrid">${sel('rucEstado','Estado del contribuyente',RUC_ESTADOS)}${dt('rucBaja','Fecha de baja o suspensión')}${sel('rucCond','Condición del domicilio',RUC_COND)}${sel('cpe','Emisor electrónico',sn)}${dt('rucConsulta','Fecha de la consulta')}</div>
+    <div class="sub-lbl" style="margin-top:12px">Según la constancia del RNP y el registro de sancionados</div>
+    <div class="xgrid">${sel('rnpServ','RNP servicios',vig)}${sel('rnpBienes','RNP bienes',vig)}${sel('rnpCO','RNP consultor de obras',[['si','Vigente'],['no','No inscrito']])}${sel('rnpCOAlc','Alcance consultor de obras',[['menores','Solo contratos menores'],['categorias','Con categorías por experiencia']])}
+      <div class="xf w2"><label for="eh-rnpCODet">Especialidades y categorías</label><input class="txt" id="eh-rnpCODet" ${a}="rnpCODet" value="${esc(h.rnpCODet)}" placeholder="p. ej. saneamiento: expediente técnico y supervisión"></div>
+      ${dt('rnpConsulta','Fecha de la constancia RNP')}${sel('sancion','Registra sanción o inhabilitación',sn)}${dt('sancionConsulta','Fecha de esa consulta')}</div>
+    <p class="sub" style="max-width:none;font-size:12px;margin-top:8px">Consultas: <a href="https://e-consultaruc.sunat.gob.pe/cl-ti-itmrconsruc/FrameCriterioBusquedaWeb.jsp" target="_blank" rel="noopener">Consulta RUC de SUNAT ↗</a>. Guarda el PDF de cada consulta en la lista de documentos de abajo (Ficha RUC, Constancia RNP) con su enlace.</p>`;
+  renderHabEstado();
+}
+function renderHabEstado(){ const v=habVerdict(), b=el('ehabv'), t=el('ehabt'); if(!b) return;
+  b.innerHTML=habBox(v);
+  t.innerHTML=`<div style="overflow-x:auto"><table class="t"><thead><tr><th class="l">Requisito</th><th class="l">Estado</th><th class="l">Qué hacer</th></tr></thead><tbody>${
+    v.R.map(r=>{ const c=HAB_COL[r.e]; return `<tr><td class="l" style="white-space:nowrap">${esc(r.req)}</td><td class="l"><span class="chip" style="background:${c[0]};color:${c[1]}">${esc(r.txt)}</span></td><td class="l" style="font-size:12.5px">${esc(r.acc)}</td></tr>`; }).join('')}</tbody></table></div>`;
+  const hc=el('h_hab'); if(hc){ hc.textContent=v.t; hc.style.color=HAB_COL[v.k][1]; }
+}
+
 /* ---------- render ---------- */
 function renderEmp(){
   const D=emp.datos, a='data-ed';
@@ -3339,9 +3608,9 @@ function renderEmp(){
       ${fld('repDni','DNI del representante','','inputmode="numeric" maxlength="8"')}
       ${fld('repCargo','Cargo','','','Titular gerente')}
     </div><p class="sub" style="max-width:none;font-size:12px;margin-top:8px" id="efalt"></p>`;
-  renderEFalt(); renderEDocs();
+  renderEFalt(); renderEDocs(); renderHab();
 }
-function renderEFalt(){ const f=empFaltan(), n=el('efalt'); if(!n) return;
+function renderEFalt(){ const f=empFaltan(), n=el('efalt'); if(!n) return; renderHabEstado();
   n.innerHTML=f.length?`Para que los anexos en Word salgan completos faltan: <b>${esc(f.join(', '))}</b>.`:'Los anexos en Word tomarán estos datos.'; }
 function eVisibles(){ return emp.docs.filter(d=>eFil==='todos'||(eFil==='atencion'&&docAtencion(d))||(eFil==='sinenlace'&&!d.enlace)); }
 function renderEDocs(){
@@ -3366,13 +3635,16 @@ function renderEDocs(){
 (function(){
   const box=el('modEmp');
   box.addEventListener('input',ev=>{ const t=ev.target;
+    if(t.dataset.eh){ emp.hab[t.dataset.eh]=t.value; empSave(); renderHabEstado(); return; }
     if(t.dataset.ed){ emp.datos[t.dataset.ed]=t.value; empSave(); renderEFalt(); return; }
     if(t.dataset.edoc&&t.dataset.f&&t.tagName!=='SELECT'){ const d=emp.docs.find(x=>x.id===t.dataset.edoc); if(!d) return; d[t.dataset.f]=t.value; empSave(); } });
-  box.addEventListener('change',ev=>{ const t=ev.target; if(!t.dataset.edoc) return; const d=emp.docs.find(x=>x.id===t.dataset.edoc); if(!d) return;
+  box.addEventListener('change',ev=>{ const t=ev.target;
+    if(t.dataset.eh){ emp.hab[t.dataset.eh]=t.value; empSave(); renderHabEstado(); return; }
+    if(!t.dataset.edoc) return; const d=emp.docs.find(x=>x.id===t.dataset.edoc); if(!d) return;
     d[t.dataset.f]=t.value; empSave();
     if(t.dataset.f==='tipo'){ renderEDocs(); return; }
     const st=docEstado(d), s=el('est-'+d.id); if(s){ s.textContent=st.txt; s.style.background=st.bg; s.style.color=st.fg; }
-    el('ecnt-a').textContent=emp.docs.filter(docAtencion).length; el('ecnt-s').textContent=emp.docs.filter(x=>!x.enlace).length; });
+    el('ecnt-a').textContent=emp.docs.filter(docAtencion).length; el('ecnt-s').textContent=emp.docs.filter(x=>!x.enlace).length; renderHabEstado(); });
   box.addEventListener('click',ev=>{
     const f=ev.target.closest('[data-efil]'); if(f){ eFil=f.dataset.efil; renderEDocs(); return; }
     const b=ev.target.closest('[data-eact]'); if(!b) return; const act=b.dataset.eact;
