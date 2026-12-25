@@ -702,7 +702,7 @@
     <div class="htitle">
       <div class="eyebrow" style="color:var(--slate)">Wasichiq · Módulo ⑤ · Etapa 0 del ciclo</div>
       <h1>Empresa habilitada y documentos</h1>
-      <p class="sub">Datos legales del postor y documentos que suelen pedir las bases o la firma del contrato. Los archivos quedan donde estén (Drive u otro); aquí se guarda el enlace y la fecha de vencimiento.</p>
+      <p class="sub">Datos legales del postor y documentos que suelen pedir las bases o la firma del contrato. Cada documento guarda su archivo (PDF o imagen) en la nube de la empresa, con su fecha de vencimiento.</p>
     </div>
     <div class="toolbar">
       <span id="empStatus" class="savestatus"></span>
@@ -718,9 +718,10 @@
       <button class="tbtn" type="button" data-eact="sug">Cargar lista sugerida</button>
       <button class="mfil" type="button" data-efil="todos" aria-pressed="true">Todos <span class="num" id="ecnt-t">0</span></button>
       <button class="mfil" type="button" data-efil="atencion" aria-pressed="false">Vencidos o por vencer <span class="num" id="ecnt-a">0</span></button>
-      <button class="mfil" type="button" data-efil="sinenlace" aria-pressed="false">Sin enlace <span class="num" id="ecnt-s">0</span></button>
+      <button class="mfil" type="button" data-efil="sinenlace" aria-pressed="false">Sin archivo <span class="num" id="ecnt-s">0</span></button>
     </div>
     <div id="emsg"></div>
+    <input type="file" id="eFile" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx" class="hidden">
     <div id="edocs"></div>
     <p class="sub" style="max-width:none;font-size:12px;margin-top:8px">La vigencia de poder se cuenta por 30 días desde su emisión si no le pones fecha de vencimiento, porque las entidades suelen pedirla reciente. Revisa siempre lo que exigen las bases.</p>
   </div></div>
@@ -2195,7 +2196,7 @@ function renderHome(){
   el('homeUser').textContent=s.email?('Sesión: '+s.email):'';
   el('homeEmp').textContent=empRazon()||'Wasichiq';
   { const v=habVerdict(); el('homeHab').innerHTML=habBox(v,true); el('h_hab').textContent=v.t; el('h_hab').style.color=HAB_COL[v.k][1]; }
-  el('h_ed').textContent=emp.docs.length; el('h_ev').textContent=emp.docs.filter(docAtencion).length; el('h_es').textContent=emp.docs.filter(d=>!d.enlace).length;
+  el('h_ed').textContent=emp.docs.length; el('h_ev').textContent=emp.docs.filter(docAtencion).length; el('h_es').textContent=emp.docs.filter(d=>!docTiene(d)).length;
   el('h_xc').textContent=exp.contratos.length;
   el('h_xp').textContent=exp.profesionales.length;
   el('h_xi').textContent=exp.contratos.filter(c=>!c.enlace||!c.enlaceContrato).length+exp.profesionales.filter(p=>!p.enlaceCV).length;
@@ -3448,7 +3449,7 @@ function empNorm(d){
   return { datos:{razon:s(da.razon),ruc:s(da.ruc),domicilio:s(da.domicilio),partida:s(da.partida),oficina:s(da.oficina),constitucion:s(da.constitucion),
       repNombre:s(da.repNombre),repDni:s(da.repDni),repCargo:s(da.repCargo),correo:s(da.correo),telefono:s(da.telefono)},
     hab:habNorm(d.hab),
-    docs:arr(d.docs).map(x=>({id:s(x.id)||eid(),tipo:docTipo(s(x.tipo)).t,nombre:s(x.nombre),emision:s(x.emision),vence:s(x.vence),enlace:s(x.enlace),notas:s(x.notas)})),
+    docs:arr(d.docs).map(x=>({id:s(x.id)||eid(),tipo:docTipo(s(x.tipo)).t,nombre:s(x.nombre),emision:s(x.emision),vence:s(x.vence),enlace:s(x.enlace),notas:s(x.notas),archivo:(x.archivo&&typeof x.archivo==='object'&&x.archivo.path)?{path:s(x.archivo.path),nombre:s(x.archivo.nombre),size:+x.archivo.size||0,subido:s(x.archivo.subido)}:null})),
     _updated:+d._updated||0 };
 }
 function empStatus(t){ const s=el('empStatus'); if(s) s.textContent=t; }
@@ -3479,6 +3480,26 @@ async function empPoll(){ if(!sbCfg()||!authGet()) return;
   const a=document.activeElement; if(a&&el('modEmp').contains(a)&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return;
   try{ const row=await empPull(); if(row&&row.data&&(row.updated||0)>(emp._updated||0)){ empApplyRemote(row); empStatus('Actualizado desde otra PC ✓'); } }catch(e){} }
 
+
+/* ---------- Archivos en la nube (Supabase Storage, cubeta privada wasichiq-docs) ----------
+   Solo usuarios con sesión pueden subir o ver (políticas en supabase/archivos.sql).
+   Se abren con un enlace firmado que dura 10 minutos.                               */
+const ST_BUCKET='wasichiq-docs', ST_MAX=15*1024*1024;
+const stPath=(pre,id,nombre)=>pre+'/'+id+'/'+Date.now()+'-'+String(nombre||'archivo').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w.\-]+/g,'_').slice(-80);
+async function stUpload(path,file){ const c=sbCfg(); if(!c) throw new Error('sin-nube');
+  const r=await fetch(c.url+'/storage/v1/object/'+ST_BUCKET+'/'+path,{method:'POST',headers:await sbH(c,{'Content-Type':file.type||'application/octet-stream','x-upsert':'true'}),body:file});
+  if(!r.ok){ let m=''; try{ m=(await r.json()).message||''; }catch(e){} throw new Error('HTTP '+r.status+(m?' · '+m:'')); } }
+async function stUrl(path){ const c=sbCfg();
+  const r=await fetch(c.url+'/storage/v1/object/sign/'+ST_BUCKET+'/'+path,{method:'POST',headers:await sbH(c,{'Content-Type':'application/json'}),body:JSON.stringify({expiresIn:600})});
+  if(!r.ok) throw new Error('HTTP '+r.status); const j=await r.json(); const u=j.signedURL||j.signedUrl; return c.url+'/storage/v1'+(u.startsWith('/')?u:'/'+u); }
+async function stDel(path){ const c=sbCfg(); if(!c||!path) return;
+  try{ await fetch(c.url+'/storage/v1/object/'+ST_BUCKET+'/'+path,{method:'DELETE',headers:await sbH(c)}); }catch(e){} }
+const fmtKB=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
+const docTiene=d=>!!(d.enlace||d.archivo);
+function archCell(d){ const b=`data-id="${esc(d.id)}"`;
+  return d.archivo?`<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><button class="tbtn" type="button" data-eact="ver" ${b} title="${esc(d.archivo.nombre)}" style="padding:4px 9px;font-size:12px">📄 Ver</button><span style="font-size:11.5px;color:var(--muted);max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(d.archivo.nombre)}">${esc(fmtKB(d.archivo.size))}</span><button class="tbtn" type="button" data-eact="subir" ${b} title="Reemplazar el archivo" style="padding:4px 8px;font-size:12px">↻</button><button class="del" type="button" data-eact="quitarArch" ${b} title="Quitar el archivo" aria-label="Quitar el archivo">×</button></div>`
+    :`<button class="tbtn" type="button" data-eact="subir" ${b} style="padding:4px 9px;font-size:12px;border-color:var(--slate);color:var(--slate)">⤒ Subir archivo</button>`; }
+
 /* ---------- datos que usan los otros módulos ---------- */
 const empRazon=()=>emp.datos.razon||(state.empresa&&state.empresa.nombre)||'';
 const empRuc=()=>emp.datos.ruc||(state.empresa&&state.empresa.ruc)||'';
@@ -3503,7 +3524,8 @@ function ckDoc(item){
   const tipos=DOC_TIPOS.filter(t=>t.kw&&t.kw.test(txt)).map(t=>t.t); if(!tipos.length) return '';
   const ds=emp.docs.filter(d=>tipos.includes(d.tipo));
   if(!ds.length) return '<span class="chip" style="background:var(--red-soft);color:var(--red);white-space:nowrap">No está en ⑤</span>';
-  const best=ds.find(d=>d.enlace&&!docAtencion(d))||ds.find(d=>d.enlace)||ds[0], st=docEstado(best), u=safeUrl(best.enlace);
+  const best=ds.find(d=>docTiene(d)&&!docAtencion(d))||ds.find(docTiene)||ds[0], st=docEstado(best), u=safeUrl(best.enlace);
+  if(!u&&best.archivo) return `<span class="chip" title="${esc(best.tipo+' · '+st.txt)}" style="background:${st.bg};color:${st.fg};white-space:nowrap">${st.k==='venc'?'⑤ vencido':st.k==='pronto'?'⑤ por vencer':'En ⑤ · archivo'}</span>`;
   const lbl=st.k==='venc'?'⑤ vencido':st.k==='pronto'?'⑤ por vencer':'En ⑤';
   return u?`<a href="${esc(u)}" target="_blank" rel="noopener" class="chip" title="${esc(best.tipo+' · '+st.txt)}" style="background:${st.bg};color:${st.fg};text-decoration:none;white-space:nowrap">${lbl} ↗</a>`
     :`<span class="chip" title="${esc(best.tipo)}" style="background:var(--gold-soft);color:var(--gold);white-space:nowrap">En ⑤ sin enlace</span>`;
@@ -3555,10 +3577,10 @@ function habChecks(){
   const f=empFaltan();
   add('Datos del postor completos',f.length?'amar':'verde',f.length?'Faltan: '+f.join(', '):'Completos',f.length?'Complétalos abajo: los anexos en Word los usan.':'');
   const falta=[], venc=[];
-  HAB_DOCS.forEach(t=>{ const ds=emp.docs.filter(d=>d.tipo===t&&d.enlace); if(!ds.length) falta.push(t); else if(ds.every(docAtencion)) venc.push(t); });
+  HAB_DOCS.forEach(t=>{ const ds=emp.docs.filter(d=>d.tipo===t&&docTiene(d)); if(!ds.length) falta.push(t); else if(ds.every(docAtencion)) venc.push(t); });
   add('Documentos para postular y firmar',(falta.length||venc.length)?'amar':'verde',
     (falta.length?'Sin archivo: '+falta.join('; '):'')+(venc.length?(falta.length?'. ':'')+'Vencidos o por vencer: '+venc.join('; '):'')||'Todos con archivo y vigentes',
-    (falta.length||venc.length)?'Cárgalos en la lista de documentos con su enlace. La vigencia de poder se pide reciente: sácala cuando haya una oferta.':'');
+    (falta.length||venc.length)?'Súbelos en la lista de documentos (botón «Subir archivo»). La vigencia de poder se pide reciente: sácala cuando haya una oferta.':'');
   return R;
 }
 function habVerdict(){ const R=habChecks(), rojo=R.filter(r=>r.e==='rojo'), amar=R.filter(r=>r.e==='amar');
@@ -3581,7 +3603,7 @@ function renderHab(){
     <div class="xgrid">${sel('rnpServ','RNP servicios',vig)}${sel('rnpBienes','RNP bienes',vig)}${sel('rnpCO','RNP consultor de obras',[['si','Vigente'],['no','No inscrito']])}${sel('rnpCOAlc','Alcance consultor de obras',[['menores','Solo contratos menores'],['categorias','Con categorías por experiencia']])}
       <div class="xf w2"><label for="eh-rnpCODet">Especialidades y categorías</label><input class="txt" id="eh-rnpCODet" ${a}="rnpCODet" value="${esc(h.rnpCODet)}" placeholder="p. ej. saneamiento: expediente técnico y supervisión"></div>
       ${dt('rnpConsulta','Fecha de la constancia RNP')}${sel('sancion','Registra sanción o inhabilitación',sn)}${dt('sancionConsulta','Fecha de esa consulta')}</div>
-    <p class="sub" style="max-width:none;font-size:12px;margin-top:8px">Consultas: <a href="https://e-consultaruc.sunat.gob.pe/cl-ti-itmrconsruc/FrameCriterioBusquedaWeb.jsp" target="_blank" rel="noopener">Consulta RUC de SUNAT ↗</a>. Guarda el PDF de cada consulta en la lista de documentos de abajo (Ficha RUC, Constancia RNP) con su enlace.</p>`;
+    <p class="sub" style="max-width:none;font-size:12px;margin-top:8px">Consultas: <a href="https://e-consultaruc.sunat.gob.pe/cl-ti-itmrconsruc/FrameCriterioBusquedaWeb.jsp" target="_blank" rel="noopener">Consulta RUC de SUNAT ↗</a>. Sube el PDF de cada consulta en la lista de documentos de abajo (Ficha RUC, Constancia RNP).</p>`;
   renderHabEstado();
 }
 function renderHabEstado(){ const v=habVerdict(), b=el('ehabv'), t=el('ehabt'); if(!b) return;
@@ -3612,9 +3634,9 @@ function renderEmp(){
 }
 function renderEFalt(){ const f=empFaltan(), n=el('efalt'); if(!n) return; renderHabEstado();
   n.innerHTML=f.length?`Para que los anexos en Word salgan completos faltan: <b>${esc(f.join(', '))}</b>.`:'Los anexos en Word tomarán estos datos.'; }
-function eVisibles(){ return emp.docs.filter(d=>eFil==='todos'||(eFil==='atencion'&&docAtencion(d))||(eFil==='sinenlace'&&!d.enlace)); }
+function eVisibles(){ return emp.docs.filter(d=>eFil==='todos'||(eFil==='atencion'&&docAtencion(d))||(eFil==='sinenlace'&&!docTiene(d))); }
 function renderEDocs(){
-  el('ecnt-t').textContent=emp.docs.length; el('ecnt-a').textContent=emp.docs.filter(docAtencion).length; el('ecnt-s').textContent=emp.docs.filter(d=>!d.enlace).length;
+  el('ecnt-t').textContent=emp.docs.length; el('ecnt-a').textContent=emp.docs.filter(docAtencion).length; el('ecnt-s').textContent=emp.docs.filter(d=>!docTiene(d)).length;
   document.querySelectorAll('#modEmp [data-efil]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.efil===eFil));
   const box=el('edocs');
   if(!emp.docs.length){ box.innerHTML='<div class="xempty">Aún no hay documentos. Usa «Cargar lista sugerida» para tener los más pedidos y completa cada uno con su fecha y el enlace al archivo.</div>'; return; }
@@ -3622,18 +3644,26 @@ function renderEDocs(){
   if(!vis.length){ box.innerHTML='<div class="xempty">Ningún documento en este filtro.</div>'; return; }
   const opt=v=>DOC_CATS.map(c=>`<optgroup label="${esc(c)}">${DOC_TIPOS.filter(t=>t.cat===c).map(t=>`<option${t.t===v?' selected':''}>${esc(t.t)}</option>`).join('')}</optgroup>`).join('');
   box.innerHTML=DOC_CATS.map(c=>{ const ds=vis.filter(d=>docTipo(d.tipo).cat===c); if(!ds.length) return '';
-    return `<div class="sub-lbl" style="margin-top:6px">${esc(c)}</div><div style="overflow-x:auto"><table class="t"><thead><tr><th class="l">Documento</th><th class="l">Emisión</th><th class="l">Vence</th><th class="l">Estado</th><th class="l">Archivo</th><th></th></tr></thead><tbody>${
+    return `<div class="sub-lbl" style="margin-top:6px">${esc(c)}</div><div style="overflow-x:auto"><table class="t"><thead><tr><th class="l">Documento</th><th class="l">Emisión</th><th class="l">Vence</th><th class="l">Estado</th><th class="l">Archivo</th><th class="l">Enlace (opcional)</th><th></th></tr></thead><tbody>${
       ds.map(d=>{ const b=`data-edoc="${esc(d.id)}"`, st=docEstado(d), t=docTipo(d.tipo);
         return `<tr><td class="l" style="min-width:210px;max-width:260px"><select class="sl" ${b} data-f="tipo" aria-label="Tipo de documento">${opt(d.tipo)}</select></td>
           <td><input class="txt" type="date" ${b} data-f="emision" value="${esc(d.emision)}" aria-label="Fecha de emisión"></td>
           <td><input class="txt" type="date" ${b} data-f="vence" value="${esc(d.vence)}" aria-label="Fecha de vencimiento" title="${t.dias?'Si la dejas vacía se cuentan '+t.dias+' días desde la emisión':'Déjala vacía si no vence'}"></td>
           <td class="l"><span id="est-${esc(d.id)}" class="chip" style="background:${st.bg};color:${st.fg};white-space:nowrap">${esc(st.txt)}</span></td>
-          <td class="l" style="min-width:190px">${urlField(b+' data-f="enlace"',d.enlace,'al archivo')}</td>
+          <td class="l" style="min-width:150px">${archCell(d)}</td>
+          <td class="l" style="min-width:170px">${urlField(b+' data-f="enlace"',d.enlace,'externo')}</td>
           <td><button class="del" type="button" data-eact="del" data-id="${esc(d.id)}" title="Quitar documento" aria-label="Quitar documento">×</button></td></tr>
-          <tr><td colspan="6" class="l" style="padding-top:0"><div style="display:flex;gap:8px"><input class="txt" ${b} data-f="nombre" value="${esc(d.nombre)}" placeholder="${t.t==='Otro documento'?'¿Qué documento es?':'Detalle (opcional)'}" style="font-size:12px;flex:1 1 35%"><input class="txt" ${b} data-f="notas" value="${esc(d.notas)}" placeholder="Notas: número de constancia, quién lo tramita, dónde está el original…" style="font-size:12px;flex:1 1 65%"></div></td></tr>`; }).join('')}</tbody></table></div>`; }).join('');
+          <tr><td colspan="7" class="l" style="padding-top:0"><div style="display:flex;gap:8px"><input class="txt" ${b} data-f="nombre" value="${esc(d.nombre)}" placeholder="${t.t==='Otro documento'?'¿Qué documento es?':'Detalle (opcional)'}" style="font-size:12px;flex:1 1 35%"><input class="txt" ${b} data-f="notas" value="${esc(d.notas)}" placeholder="Notas: número de constancia, quién lo tramita, dónde está el original…" style="font-size:12px;flex:1 1 65%"></div></td></tr>`; }).join('')}</tbody></table></div>`; }).join('');
 }
 (function(){
   const box=el('modEmp');
+  el('eFile').addEventListener('change',async ev=>{ const fi=ev.target, f=fi.files&&fi.files[0], d=emp.docs.find(x=>x.id===fi.dataset.doc); if(!f||!d) return;
+    if(f.size>ST_MAX){ el('emsg').innerHTML='<div class="xmsg">El archivo pesa '+fmtKB(f.size)+'; el máximo es 15 MB.</div>'; return; }
+    el('emsg').innerHTML='<div class="xmsg">Subiendo «'+esc(f.name)+'»…</div>';
+    try{ const path=stPath('empresa',d.id,f.name); await stUpload(path,f); const viejo=d.archivo&&d.archivo.path;
+      d.archivo={path,nombre:f.name,size:f.size,subido:todayISO()}; empSave(); renderEDocs(); renderHabEstado(); if(viejo&&viejo!==path) stDel(viejo);
+      el('emsg').innerHTML='<div class="xmsg">Archivo guardado ✓ «'+esc(f.name)+'»</div>';
+    }catch(e){ el('emsg').innerHTML='<div class="xmsg">No se pudo subir ('+esc(e.message)+'). '+(/40[34]|bucket|not found|policy/i.test(e.message)?'Falta activar el almacenamiento de archivos en Supabase.':'Revisa la conexión.')+'</div>'; } });
   box.addEventListener('input',ev=>{ const t=ev.target;
     if(t.dataset.eh){ emp.hab[t.dataset.eh]=t.value; empSave(); renderHabEstado(); return; }
     if(t.dataset.ed){ emp.datos[t.dataset.ed]=t.value; empSave(); renderEFalt(); return; }
@@ -3644,7 +3674,7 @@ function renderEDocs(){
     d[t.dataset.f]=t.value; empSave();
     if(t.dataset.f==='tipo'){ renderEDocs(); return; }
     const st=docEstado(d), s=el('est-'+d.id); if(s){ s.textContent=st.txt; s.style.background=st.bg; s.style.color=st.fg; }
-    el('ecnt-a').textContent=emp.docs.filter(docAtencion).length; el('ecnt-s').textContent=emp.docs.filter(x=>!x.enlace).length; renderHabEstado(); });
+    el('ecnt-a').textContent=emp.docs.filter(docAtencion).length; el('ecnt-s').textContent=emp.docs.filter(x=>!docTiene(x)).length; renderHabEstado(); });
   box.addEventListener('click',ev=>{
     const f=ev.target.closest('[data-efil]'); if(f){ eFil=f.dataset.efil; renderEDocs(); return; }
     const b=ev.target.closest('[data-eact]'); if(!b) return; const act=b.dataset.eact;
@@ -3654,7 +3684,11 @@ function renderEDocs(){
       if(!nuevos.length){ el('emsg').innerHTML='<div class="xmsg">La lista sugerida ya está completa.</div>'; return; }
       emp.docs.push(...empNorm({docs:nuevos.map(t=>({tipo:t.t}))}).docs); eFil='todos'; empSave(); renderEDocs();
       el('emsg').innerHTML=`<div class="xmsg">Se agregaron ${nuevos.length} documentos. Quita los que no apliquen (por ejemplo, el RNP que la empresa no tenga).</div>`; }
-    else if(act==='del'){ const d=emp.docs.find(x=>x.id===b.dataset.id); if(d&&confirm('¿Quitar «'+(d.nombre||d.tipo)+'» de la lista?')){ emp.docs=emp.docs.filter(x=>x.id!==d.id); empSave(); renderEDocs(); } }
+    else if(act==='del'){ const d=emp.docs.find(x=>x.id===b.dataset.id); if(d&&confirm('¿Quitar «'+(d.nombre||d.tipo)+'» de la lista?'+(d.archivo?' También se borrará su archivo.':''))){ if(d.archivo) stDel(d.archivo.path); emp.docs=emp.docs.filter(x=>x.id!==d.id); empSave(); renderEDocs(); } }
+    else if(act==='subir'){ if(!sbCfg()||!authGet()){ el('emsg').innerHTML='<div class="xmsg">Para subir archivos hay que iniciar sesión con la nube.</div>'; return; } const fi=el('eFile'); fi.dataset.doc=b.dataset.id; fi.value=''; fi.click(); }
+    else if(act==='ver'){ const d=emp.docs.find(x=>x.id===b.dataset.id); if(!d||!d.archivo) return; const w=window.open('about:blank','_blank');
+      stUrl(d.archivo.path).then(u=>{ if(w) w.location=u; else location.href=u; }).catch(e=>{ if(w) w.close(); el('emsg').innerHTML='<div class="xmsg">No se pudo abrir el archivo ('+esc(e.message)+').</div>'; }); }
+    else if(act==='quitarArch'){ const d=emp.docs.find(x=>x.id===b.dataset.id); if(d&&d.archivo&&confirm('¿Borrar el archivo «'+d.archivo.nombre+'»? El documento queda en la lista sin archivo.')){ stDel(d.archivo.path); d.archivo=null; empSave(); renderEDocs(); renderHabEstado(); } }
   });
 })();
 
