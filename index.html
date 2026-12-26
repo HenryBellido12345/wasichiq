@@ -2550,7 +2550,7 @@ function regTexto(m,c,os){
   const of=busca?regs().filter(x=>x.sentido==='recibido'&&x.tipo==='OS'&&String(x.cid)===String(c.id)&&busca.test(x.asunto||'')).sort((a,b)=>(a.fecha||'').localeCompare(b.fecha||'')).pop():null;
   const ini='Me dirijo a usted con un cordial saludo, y a la vez hago de su conocimiento que, en cumplimiento de la orden de servicio de la referencia, ';
   const fin='\n\nSin otro particular, quedo a su disposición y me despido con las expresiones de mi mayor consideración.';
-  return { asunto:T[0]+(corto?': '+corto:''), ref:[os?'Orden de Servicio N° '+os:'',of?of.numero:''].filter(Boolean).join('\n'),
+  return { asunto:T[0]+(corto?': «'+corto.replace(/[«»]/g,'')+'»':''), ref:[os?'Orden de Servicio N° '+os:'',of?of.numero:''].filter(Boolean).join('\n'),
     cuerpo:(m==='pago'?'Me dirijo a usted con un cordial saludo y, habiendo cumplido con la prestación de la orden de servicio de la referencia, solicito el pago correspondiente al '+ent+', para lo cual adjunto el comprobante de pago respectivo.'
       :m==='copias'?ini+'se hace entrega de '+T[1]+'.'
       :ini+'se remite '+T[1]+', el cual puede ser visualizado a través del siguiente enlace:\n[pega aquí el enlace de Drive]')+fin };
@@ -2573,7 +2573,7 @@ function regAjustar(){
     if(f.plantilla.value==='cot') prop.asunto='Cotización'+(c?' para la elaboración del expediente técnico «'+String(c.nombre||'').replace(/[«»]/g,'')+'»':'');
     if(c) Object.assign(prop,regTexto(f.plantilla.value,c,os)||{});
     const mio=regMiosL().find(x=>'m:'+x.id===f.plantilla.value);
-    if(mio){ const pon=t=>String(t||'').split('{proyecto}').join(regCorto()); prop.asunto=pon(mio.asunto); if(mio.cuerpo) prop.cuerpo=pon(mio.cuerpo); }
+    if(mio){ const pon=t=>String(t||'').split('{proyecto}').join(regCorto()); const nom=regCorto().replace(/[«»]/g,''); prop.asunto=pon(mio.asunto)+(nom&&!mio.asunto.includes('{proyecto}')?': «'+nom+'»':''); if(mio.cuerpo) prop.cuerpo=pon(mio.cuerpo); }
     const p=d.tipo==='PR'?regProc(d):null;
     if(p&&f.plantilla.value!=='cot'){ const adj=p.checklist.filter(x=>x.listo&&x.item.trim()).map((x,i)=>(i+1)+'. '+x.item.trim());
       Object.assign(prop,{para:p.entidad,ref:p.nomenclatura,asunto:'Presentación de propuesta'+(p.objeto?': '+p.objeto:''),
