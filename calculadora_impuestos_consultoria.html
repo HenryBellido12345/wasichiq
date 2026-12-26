@@ -92,6 +92,30 @@
   .csum b{color:var(--ink);font-weight:600}
   .csum .pos{color:var(--green)}
   .ccard-b{padding:6px 14px 14px}
+  .tl{display:flex;list-style:none;margin:0;padding:14px 8px 10px;overflow-x:auto}
+  .tl li{flex:1 0 104px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px;position:relative;font-size:12px}
+  .tl li+li::before{content:'';position:absolute;top:13px;right:calc(50% + 17px);width:calc(100% - 34px);height:3px;border-radius:2px;background:var(--hair)}
+  .tl li.ok+li::before{background:var(--green)}
+  .tl-d{width:29px;height:29px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--hair);background:#fff;font-weight:700;color:var(--muted)}
+  .tl li.ok .tl-d{background:var(--green);border-color:var(--green);color:#fff}
+  .tl li.sig .tl-d{border-color:var(--gold);color:var(--gold);box-shadow:0 0 0 4px var(--gold-soft)}
+  .tl li.mal .tl-d{border-color:var(--red);color:var(--red);box-shadow:0 0 0 4px var(--red-soft)}
+  .tl small{color:var(--muted);font-size:11px;line-height:1.3;padding:0 4px}
+  .tlw{overflow-x:auto;padding:12px 8px 4px}
+  .tl-f{display:flex;align-items:flex-start;min-width:780px}
+  .tl-f+.tl-f{border-top:1px dashed var(--hair);margin-top:6px;padding-top:8px}
+  .tl-n{width:82px;flex:none;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);line-height:29px;padding-left:6px}
+  .tl-f .tl{flex:1;padding:0;overflow:visible}
+  .tl-f .tl li{flex:1 0 86px}
+  .tl-r b:empty{display:none}
+  .tl li.pr .tl-d{border-color:var(--inst);color:var(--inst)}
+  .tl li.pr+li::before{background:var(--inst-soft)}
+  .tl li.tarde .tl-d{background:var(--gold);border-color:var(--gold);color:#fff}
+  .tl li.tarde+li::before{background:var(--gold)}
+  .tl em{display:block;font-style:normal;font-weight:700;color:var(--green)}
+  .tl li.tarde em{color:var(--gold)}
+  .tl li.mal em{color:var(--red)}
+  details.gd>summary{cursor:pointer;padding:8px 14px 10px;font-size:12.5px;font-weight:600;color:var(--inst)}
   details.xc>summary{display:flex;gap:14px;align-items:center;cursor:pointer;list-style:none}
   details.xc>summary::-webkit-details-marker{display:none}
   details.xc:not([open])>summary{border-bottom:0}
@@ -1274,12 +1298,12 @@ function checkAlerts(){
 }
 function requestNotifPermission(){ if('Notification' in window && Notification.permission==='default') Notification.requestPermission(); }
 
-function sbStartPolling(){ setInterval(async()=>{ const c=sbCfg(); if(!c||!authGet()) return; try{ const row=await sbPull(); if(row&&row.data&&(row.updated||0)>(state._updated||0)){ Object.assign(state,row.data); state._updated=row.updated; localStorage.setItem(LS_KEY,JSON.stringify({t:row.updated,s:state})); renderEmpresa(); renderC(); renderG(); renderPlazos(); paint(); const st=document.getElementById('saveStatus'); if(st) st.textContent='Actualizado desde otra PC ✓'; sbState='ok'; sbSetBadge(); } }catch(e){} }, 30000); }
+function sbStartPolling(){ setInterval(async()=>{ const c=sbCfg(); if(!c||!authGet()) return; try{ const row=await sbPull(); if(row&&row.data&&(row.updated||0)>(state._updated||0)){ Object.assign(state,row.data); migFechas(); state._updated=row.updated; localStorage.setItem(LS_KEY,JSON.stringify({t:row.updated,s:state})); renderEmpresa(); renderC(); renderG(); renderPlazos(); paint(); const st=document.getElementById('saveStatus'); if(st) st.textContent='Actualizado desde otra PC ✓'; sbState='ok'; sbSetBadge(); } }catch(e){} }, 30000); }
 async function sbSync(){ const c=sbCfg(); if(!c||!authGet()){ return; }
   sbState='sync'; sbSetBadge();
   try{ const row=await sbPull();
     if(row&&row.data&&(row.updated||0)>(state._updated||0)){
-      const prev=state._updated||0; Object.assign(state,row.data); state._updated=row.updated;
+      const prev=state._updated||0; Object.assign(state,row.data); migFechas(); state._updated=row.updated;
       localStorage.setItem(LS_KEY,JSON.stringify({t:row.updated,s:state}));
       renderEmpresa(); renderC(); renderG(); renderPlazos(); paint();
       const st=document.getElementById('saveStatus'); if(st) st.textContent='Datos actualizados desde la nube ✓';
@@ -1325,7 +1349,43 @@ TABS.forEach(([t,p])=>el(t).addEventListener('click',()=>{
 }));
 
 /* ---------- render consultancies ---------- */
+/* La fecha que había en «Inicio» era la de la OS; se aplica venga el dato de donde venga */
+function migFechas(){
+  (state.consultancies||[]).forEach(c=>{ const ct=c.contrato=c.contrato||{}; if(ct.fechaOS!==undefined) return;
+    const os=ct.inicio||'', d=parseD(os), n=+ct.dias||0; ct.fechaOS=os; ct.inicio=''; if(!os) return; ct.fin=''; const comp=(d&&n>0)?addDays(d,n).getTime():null;
+    (c.entregables||[]).forEach(e=>{ if(e.fechaInicio===os) e.fechaInicio=''; const fc=parseD(e.fechaComp); if(fc&&comp&&fc.getTime()===comp) e.fechaComp=''; }); });
+}
+const gOpen=new Set();
+const habiles=(d,n)=>{ let x=d; while(n>0){ x=addDays(x,1); if(x.getDay()%6) n--; } return x; };
+function lineaT(c){
+  const ct=c.contrato||{}, ents=c.entregables||[], ini=parseD(ct.inicio), os=parseD(ct.fechaOS), dias=+ct.dias||0, varios=ents.length>1;
+  const max=a=>a.length?new Date(Math.max(...a)):null;
+  /* programado: plazo del entregable; revisión 10 días, conformidad 7 hábiles y pago 10 hábiles (plazos de las OS) */
+  const P=[{t:'OS / contrato',ok:!!os,real:os,prog:os},{t:'Inicio del servicio',ok:!!ini,real:ini,prog:ini,sinR:'falta la notificación'}];
+  ents.forEach((e,i)=>{ const ent=parseD(e.fechaEnt), dl=deadline(e,ct.inicio);
+    P.push({t:varios?'Entregable '+(i+1):'Entrega',ok:!!ent,real:ent,prog:dl,sinP:dias?dias+' días':'por definir'}); });
+  const entR=ents.length&&ents.every(e=>e.fechaEnt)?max(ents.map(e=>parseD(e.fechaEnt))):null;
+  const entB=entR||max(ents.map(e=>deadline(e,ct.inicio)).filter(Boolean));
+  const obs=ents.flatMap(e=>e.observaciones||[]).map(o=>parseD(o.obsInicio)).filter(Boolean);
+  const conf=ents.length&&ents.every(e=>e.conformidad), confR=conf?max(ents.map(e=>parseD(e.conformidad)).filter(Boolean)):null;
+  const revP=entB?addDays(entB,10):null, confP=revP?habiles(revP,7):null, pagoB=confR||confP;
+  const nF=ents.filter(e=>e.facturado).length, nC=ents.filter(e=>e.cobrado).length, todo=n=>!!ents.length&&n===ents.length;
+  P.push({t:'Revisión',ok:!!conf||!!obs.length,real:max(obs),prog:revP,sinP:'10 días',hecho:'sin observaciones'},
+    {t:'Conformidad',ok:!!conf,real:confR,prog:confP,sinP:'7 días hábiles'},
+    {t:'Factura',ok:todo(nF),real:todo(nF)?max(ents.map(e=>parseD(e.fechaFactura)).filter(Boolean)):null,prog:null,sinP:'tras la conformidad',hecho:'emitida'},
+    {t:'Pago',ok:todo(nC),real:null,prog:pagoB?habiles(pagoB,10):null,sinP:'10 días hábiles',hecho:'cobrado'});
+  const sig=P.findIndex(p=>!p.ok), hoy=today();
+  const li=(cls,dot,t,v)=>`<li class="${cls}"><span class="tl-d">${dot}</span><b>${t}</b><small>${v}</small></li>`;
+  const prog=P.map((p,i)=>li('pr',i+1,p.t,p.prog?fmtDO(p.prog):(p.sinP||'—'))).join('');
+  const real=P.map((p,i)=>{ const atraso=(i>1&&p.prog)?daysB(p.prog,p.real||hoy):0, tarde=atraso>0&&(p.real||!p.ok);
+    const est=p.ok?(tarde?'tarde':'ok'):tarde?'mal':i===sig?'sig':'';
+    const v=p.ok?(p.real?fmtDO(p.real):(p.hecho||'hecho')):(p.sinR||'pendiente');
+    const nota=i<2||!p.prog?'':tarde?`<em>${atraso} d de atraso</em>`:p.ok&&p.real?'<em>a tiempo</em>':'';
+    return li(est,p.ok?'✓':i+1,'',v+nota); }).join('');
+  return `<div class="tlw"><div class="tl-f"><span class="tl-n">Programado</span><ol class="tl">${prog}</ol></div><div class="tl-f"><span class="tl-n">Real</span><ol class="tl tl-r">${real}</ol></div></div>`;
+}
 function renderC(){
+  migFechas();
   const w=el('cwrap'); w.innerHTML='';
   state.consultancies.forEach((c,ci)=>{
     const ctIni=c.contrato&&c.contrato.inicio;
@@ -1356,6 +1416,7 @@ function renderC(){
         <button class="del" data-act="delC" data-c="${ci}" title="Eliminar consultoría">×</button>
       </div>
       <div class="sub" style="font-size:11.5px;padding:4px 14px 0">${gestionLista(c)?'<span style="color:var(--green);font-weight:600">✓ En ② Experiencia</span> · todos los entregables tienen conformidad':'Pasará sola a ② Experiencia cuando todos sus entregables tengan fecha de conformidad'}</div>
+      ${lineaT(c)}<details class="gd" data-gd="${esc(c.id)}"${gOpen.has(String(c.id))?' open':''}><summary>Ver o editar datos, entregables y costos</summary>
       <div class="ccard-b">
         <div class="cmeta" style="border-bottom:1px dotted var(--hair);margin-bottom:10px;padding-bottom:10px">
           <div class="mf"><label>Contrato N°</label><input class="cnum" data-c="${ci}" data-f="contrato.numero" value="${esc(ct.numero||'')}" placeholder="—"></div>
@@ -1374,8 +1435,9 @@ function renderC(){
         <table class="t"><thead><tr><th class="l">Descripción</th><th style="width:64px">Mes</th><th style="width:120px" title="Lo que pagas; para Factura incluye IGV">Monto (total)</th><th class="l" style="width:175px">Comprobante</th><th style="width:28px"></th></tr></thead><tbody>${cost}</tbody></table>
         <p class="note" style="margin-top:6px">Pon el <b>monto total</b> de cada costo (lo que efectivamente pagas). Según el comprobante: <b>Factura</b> → incluye IGV, y ese IGV es <b>crédito fiscal</b> (se descuenta de tu IGV a pagar), por lo que solo el <b>neto</b> resta a tu utilidad. <b>Recibo por honorarios</b> → sin IGV, va completo (si supera S/ 1,500 retienes 8% de 4ta). <b>Otro / sin crédito</b> → va completo y no recuperas IGV.</p>
         <button class="addmini" data-act="addK" data-c="${ci}">+ Costo / subcontrato</button>
-      </div></div>`);
+      </div></details></div>`);
   });
+  w.querySelectorAll('details[data-gd]').forEach(d=>d.addEventListener('toggle',()=>{ d.open?gOpen.add(d.dataset.gd):gOpen.delete(d.dataset.gd); }));
 }
 
 /* ---------- render general ---------- */
