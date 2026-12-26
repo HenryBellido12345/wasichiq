@@ -1662,13 +1662,8 @@ function plResumen(c,ct,ini,dias,fin,total,cobrado){
     cel('Cobro',total&&cobrado>=total-0.5?'Cobrado':'Pendiente',f.format(total&&cobrado>=total-0.5?cobrado:total-cobrado),total&&cobrado>=total-0.5?'var(--green)':'var(--gold)')
   }</div>`;
 }
-/* título común de una consultoría: el proyecto (lo que va entre «») y, debajo, qué servicio es */
-function cTitulo(c){
-  const n=c.nombre||'', m=n.match(/«([^»]+)»/);
-  let s=m?n.slice(0,m.index).replace(/^\s*servicio de consultor[ií]a( de obras?)? para (la |el )?/i,'').replace(/\s*del proyecto:?\s*$/i,'').trim():'';
-  if(s) s=s[0].toUpperCase()+s.slice(1);
-  return `<div style="font-weight:700;font-size:15px" title="${esc(n)}">${esc(m?m[1]:n||'(sin nombre)')}</div>${s?`<div style="font-size:12px;color:var(--muted)">${esc(s)}</div>`:''}`;
-}
+/* el nombre se muestra siempre tal como figura en la orden de servicio o contrato */
+function cTitulo(c){ return `<div style="font-weight:700;font-size:14.5px">${esc(c.nombre||'(sin nombre)')}</div>`; }
 /* ---------- Lo que pide la orden / TDR en cada entregable ---------- */
 const reqDraft={}, reqMsg={}, reqFile={};
 function reqBloque(e,ci,ei,dl){
@@ -2597,7 +2592,7 @@ function regMotivos(d,carta){
 }
 const regMiosL=()=>state.motivos||(state.motivos=[]);
 /* el nombre del proyecto se guarda como {proyecto} para que el motivo sirva en cualquier orden */
-function regCorto(){ const f=el('regForm').elements, c=f.tipo.value==='OS'?state.consultancies.find(x=>String(x.id)===String(f.cid.value)):null; return c?(((c.nombre||'').match(/«([^»]+)»/)||[])[1]||c.nombre||''):''; }
+function regCorto(){ const f=el('regForm').elements, c=f.tipo.value==='OS'?state.consultancies.find(x=>String(x.id)===String(f.cid.value)):null; return c?c.nombre||'':''; }
 el('regMioNuevo').addEventListener('click',()=>{
   const f=el('regForm').elements, asunto=f.asunto.value.trim();
   if(!asunto){ alert('Primero escribe el asunto y el texto de la carta; luego guárdalos como motivo.'); f.asunto.focus(); return; }
@@ -2617,7 +2612,6 @@ el('regMioBorrar').addEventListener('click',()=>{
 function regTexto(m,c,os){
   const es=c.entregables||[], f=el('regForm').elements, i=Math.max(0,es.findIndex(e=>String(e.id)===f.ent.value));
   const ent=es.length>1?'entregable N° '+(i+1):'único entregable';
-  const corto=((c.nombre||'').match(/«([^»]+)»/)||[])[1]||c.nombre||'';
   const T={plan:['Presentación del plan de trabajo','el plan de trabajo'],
     ent:['Presentación del '+ent,'el '+ent],
     lev:['Levantamiento de observaciones del '+ent,'el levantamiento de las observaciones del '+ent],
@@ -2630,7 +2624,7 @@ function regTexto(m,c,os){
   const of=busca?regs().filter(x=>x.sentido==='recibido'&&x.tipo==='OS'&&String(x.cid)===String(c.id)&&busca.test(x.asunto||'')).sort((a,b)=>(a.fecha||'').localeCompare(b.fecha||'')).pop():null;
   const ini='Me dirijo a usted con un cordial saludo, y a la vez hago de su conocimiento que, en cumplimiento de la orden de servicio de la referencia, ';
   const fin='\n\nSin otro particular, quedo a su disposición y me despido con las expresiones de mi mayor consideración.';
-  return { asunto:T[0]+(corto?': «'+corto.replace(/[«»]/g,'')+'»':''), ref:[os?'Orden de Servicio N° '+os:'',of?of.numero:''].filter(Boolean).join('\n'),
+  return { asunto:T[0]+(c.nombre?': '+c.nombre:''), ref:[os?'Orden de Servicio N° '+os:'',of?of.numero:''].filter(Boolean).join('\n'),
     cuerpo:(m==='pago'?'Me dirijo a usted con un cordial saludo y, habiendo cumplido con la prestación de la orden de servicio de la referencia, solicito el pago correspondiente al '+ent+', para lo cual adjunto el comprobante de pago respectivo.'
       :m==='copias'?ini+'se hace entrega de '+T[1]+'.'
       :ini+'se remite '+T[1]+', el cual puede ser visualizado a través del siguiente enlace:\n[pega aquí el enlace de Drive]')+fin };
@@ -2650,10 +2644,10 @@ function regAjustar(){
       cuerpo:'Me dirijo a usted con un cordial saludo, y a la vez hago de su conocimiento que'+(os?', en cumplimiento de la orden de servicio de la referencia,':'')+' se remite lo indicado en el asunto.\n\nSin otro particular, quedo a su disposición y me despido con las expresiones de mi mayor consideración.'};
     if(f.plantilla.value==='cot') Object.assign(prop,{para:'',cuerpo:'Me dirijo a usted con un cordial saludo'+(os?', y en atención a la Orden de Servicio señalada en la referencia, emitida por '+(c.cliente||'la entidad')+',':',')+' mi representada requiere con urgencia la cotización de los insumos detallados en el cuadro adjunto:\n\nSin otro particular, quedo a su disposición y me despido con las expresiones de mi mayor consideración.'});
     prop.asunto='';
-    if(f.plantilla.value==='cot') prop.asunto='Cotización'+(c?' para la elaboración del expediente técnico «'+String(c.nombre||'').replace(/[«»]/g,'')+'»':'');
+    if(f.plantilla.value==='cot') prop.asunto='Cotización'+(c&&c.nombre?': '+c.nombre:'');
     if(c) Object.assign(prop,regTexto(f.plantilla.value,c,os)||{});
     const mio=regMiosL().find(x=>'m:'+x.id===f.plantilla.value);
-    if(mio){ const pon=t=>String(t||'').split('{proyecto}').join(regCorto()); const nom=regCorto().replace(/[«»]/g,''); prop.asunto=pon(mio.asunto)+(nom&&!mio.asunto.includes('{proyecto}')?': «'+nom+'»':''); if(mio.cuerpo) prop.cuerpo=pon(mio.cuerpo); }
+    if(mio){ const pon=t=>String(t||'').split('{proyecto}').join(regCorto()); const nom=regCorto(); prop.asunto=pon(mio.asunto)+(nom&&!mio.asunto.includes('{proyecto}')?': '+nom:''); if(mio.cuerpo) prop.cuerpo=pon(mio.cuerpo); }
     const p=d.tipo==='PR'?regProc(d):null;
     if(p&&f.plantilla.value!=='cot'){ const adj=p.checklist.filter(x=>x.listo&&x.item.trim()).map((x,i)=>(i+1)+'. '+x.item.trim());
       Object.assign(prop,{para:p.entidad,ref:p.nomenclatura,asunto:'Presentación de propuesta'+(p.objeto?': '+p.objeto:''),
