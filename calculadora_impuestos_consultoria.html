@@ -1360,9 +1360,10 @@ function renderC(){
         <div class="cmeta" style="border-bottom:1px dotted var(--hair);margin-bottom:10px;padding-bottom:10px">
           <div class="mf"><label>Contrato N°</label><input class="cnum" data-c="${ci}" data-f="contrato.numero" value="${esc(ct.numero||'')}" placeholder="—"></div>
           <div class="mf"><label>Monto contractual (incl. IGV)</label><div class="cell" style="width:128px"><span class="pp">S/</span><input type="text" inputmode="decimal" class="money-inp" data-c="${ci}" data-f="contrato.monto" value="${fmtMoney(montoC)}" placeholder="0"></div></div>
-          <div class="mf"><label>Inicio</label><input type="date" data-c="${ci}" data-f="contrato.inicio" value="${ct.inicio||''}"></div>
+          <div class="mf"><label>Fecha de OS / contrato</label><input type="date" data-c="${ci}" data-f="contrato.fechaOS" value="${ct.fechaOS||''}"></div>
+          <div class="mf" title="Desde cuándo corre el plazo (notificación)"><label>Inicio del servicio</label><input type="date" data-c="${ci}" data-f="contrato.inicio" value="${ct.inicio||''}"></div>
           <div class="mf"><label>Plazo (días)</label><input class="txt num" style="width:86px" type="number" min="0" step="1" data-c="${ci}" data-f="contrato.dias" value="${diasCont!=null?diasCont:''}" placeholder="0"></div>
-          <div class="mf"><label>Fin (calculado)</label><span class="mv">${finC?fmtDO(finC):'—'}</span></div>
+          <div class="mf"><label>Fin (calculado)</label><span class="mv">${finC?fmtDO(finC):'por definir'}</span></div>
           <div class="mf" style="flex:1;min-width:220px"><label>Enlace del contrato (URL)</label><div class="lnkrow"><input class="txt" data-c="${ci}" data-f="contrato.enlace" value="${esc(ct.enlace||'')}" placeholder="https://… (Drive, OneDrive, etc.)">${safeUrl(ct.enlace)?`<a class="lnk" href="${esc(safeUrl(ct.enlace))}" target="_blank" rel="noopener" title="Abrir documento">↗</a>`:''}</div></div>
         </div>
         <div class="sub-lbl">Entregables y monto</div>
@@ -1549,7 +1550,7 @@ function renderPlazos(){
           <div class="mf"><label>Monto contractual</label><span class="mv">${montoC?f.format(montoC):'—'}</span></div>
           <div class="mf"><label>Inicio</label><span class="mv">${ini?fmtDO(ini):'—'}</span></div>
           <div class="mf"><label>Plazo</label><span class="mv">${diasCont!=null?diasCont+' días':'—'}</span></div>
-          <div class="mf"><label>Fin (calculado)</label><span class="mv">${fin?fmtDO(fin):'—'}</span></div>
+          <div class="mf"><label>Fin (calculado)</label><span class="mv">${fin?fmtDO(fin):'por definir'}</span></div>
           <div class="mf"><label>Documento</label>${safeUrl(ct.enlace)?`<a class="lnk" href="${esc(safeUrl(ct.enlace))}" target="_blank" rel="noopener">Abrir ↗</a>`:'<span class="mv">—</span>'}</div>
           <div class="mf" style="flex:1;min-width:150px"><label>${restTxt}</label><div class="timebar"><span style="width:${elapsedPct}%"></span></div></div>
           <div class="mf" style="flex:1;min-width:160px"><label>Conforme ${f.format(conforme)} de ${f.format(baseC)}</label><div class="timebar"><span style="width:${cobroPct}%;background:var(--green)"></span></div></div>
@@ -2040,7 +2041,7 @@ document.addEventListener('click',e=>{
   else if(a==='delG'){state.general.splice(+e.target.dataset.g,1);renderG();paint();}
 });
 function addContract(){
-  state.consultancies.push({id:nid(),nombre:'Nueva consultoría',cliente:'',contrato:{},
+  state.consultancies.push({id:nid(),nombre:'Nueva consultoría',cliente:'',contrato:{fechaOS:'',},
     entregables:[{id:nid(),desc:'',mes:'',ingreso:0,fechaInicio:'',diasEntrega:'',fechaEnt:'',conformidad:'',fechaFactura:'',enlaceEnt:'',enlaceAprob:'',facturado:false,cobrado:false,observaciones:[]}],costos:[],expediente:[]});
   renderC();renderPlazos();paint();
 }
@@ -2067,6 +2068,8 @@ function applyData(d){
   state.consultancies.forEach(c=>{c.contrato=c.contrato||{};
     const ct=c.contrato;
     if((ct.dias===undefined||ct.dias===null||ct.dias==='') && ct.inicio && ct.fin){const a=parseD(ct.inicio),b=parseD(ct.fin); if(a&&b&&b>a) ct.dias=daysB(a,b);}
+    if(ct.fechaOS===undefined){ const os=ct.inicio||'', d=parseD(os), n=+ct.dias||0; ct.fechaOS=os; ct.inicio=''; if(os){ ct.fin=''; const comp=(d&&n>0)?addDays(d,n).getTime():null;
+      (c.entregables||[]).forEach(e=>{ if(e.fechaInicio===os) e.fechaInicio=''; const fc=parseD(e.fechaComp); if(fc&&comp&&fc.getTime()===comp) e.fechaComp=''; }); } }
     (c.entregables||[]).forEach(e=>{
     if(!e.observaciones) e.observaciones=[];
     if(e.revInicio||e.revFin){const a=parseD(e.revInicio),b=parseD(e.revFin); e.observaciones.push({id:nid(),desc:'Observación del cliente',obsInicio:'',obsFin:'',levInicio:e.revInicio||'',levDias:(a&&b&&b>=a)?daysB(a,b):'',levReal:''}); delete e.revInicio; delete e.revFin;}
@@ -2673,7 +2676,7 @@ function syncGestionExp(){
   let cambio=false; const porRef=new Map(exp.contratos.filter(c=>c.gestionRef).map(c=>[c.gestionRef,c]));
   state.consultancies.forEach(c=>{ if(!gestionLista(c)) return;
     const ref=String(c.id), ct=c.contrato||{}, ents=c.entregables, fin=ents.map(e=>e.conformidad).sort().pop(), ult=ents.find(e=>e.conformidad===fin)||ents[ents.length-1];
-    const fijo={entidad:c.cliente||'',objeto:c.nombre||'',numero:ct.numero||'',monto:+ct.monto||0,inicio:ct.inicio||'',fin};
+    const fijo={entidad:c.cliente||'',objeto:c.nombre||'',numero:ct.numero||'',monto:+ct.monto||0,inicio:ct.inicio||ct.fechaOS||'',fin};
     const enl={enlaceContrato:ct.enlace||'',enlace:(ult&&ult.enlaceAprob)||''};
     let x=porRef.get(ref);
     if(!x){ x=expNorm({contratos:[{...fijo,...enl,especialidad:c.especialidad||'',tipo:c.tipo||'',origen:'gestion',gestionRef:ref}]}).contratos[0]; exp.contratos.unshift(x); cambio=true; return; }
@@ -3098,7 +3101,7 @@ function setL(t){
       if(p.gestionRef) return;
       if(!confirm('¿Marcar como ganada y crear la consultoría en ④ Gestión?')) return;
       const id=nid();
-      state.consultancies.push({id,nombre:p.objeto||'Consultoría ganada',cliente:p.entidad||'',especialidad:p.especialidad||'',tipo:p.tipo||'',licRef:p.id,contrato:{numero:'',inicio:'',dias:'',monto:p.oferta||p.valorRef||0,enlace:''},
+      state.consultancies.push({id,nombre:p.objeto||'Consultoría ganada',cliente:p.entidad||'',especialidad:p.especialidad||'',tipo:p.tipo||'',licRef:p.id,contrato:{numero:'',fechaOS:'',inicio:'',dias:'',monto:p.oferta||p.valorRef||0,enlace:''},
         entregables:[{id:nid(),desc:'',mes:'',ingreso:0,fechaInicio:'',diasEntrega:'',fechaEnt:'',conformidad:'',fechaFactura:'',enlaceEnt:'',enlaceAprob:'',facturado:false,cobrado:false,observaciones:[]}],costos:[]});
       renderC(); renderPlazos(); paint();
       p.gestionRef=String(id); p.etapa='ganada'; licSave(); renderLDet();
