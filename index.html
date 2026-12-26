@@ -92,6 +92,14 @@
   .csum b{color:var(--ink);font-weight:600}
   .csum .pos{color:var(--green)}
   .ccard-b{padding:6px 14px 14px}
+  details.xc>summary{display:flex;gap:14px;align-items:center;cursor:pointer;list-style:none}
+  details.xc>summary::-webkit-details-marker{display:none}
+  details.xc:not([open])>summary{border-bottom:0}
+  .xc-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+  .xc-t>b{font-size:13.5px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .xc-t>small,.xc-m>small{color:var(--muted);font-size:11.5px}
+  .xc-m{display:flex;flex-direction:column;align-items:flex-end;gap:3px;white-space:nowrap}
+  .xc-m>b{font-size:15px}
   .sub-lbl{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.1em;text-transform:uppercase;
     color:var(--inst);font-weight:600;margin:12px 0 4px}
 
@@ -682,10 +690,10 @@
     </div>
     <div id="xmsg"></div>
     <div class="panel">
-      <div class="panel-h">Experiencia de la empresa por rubro · montos con IGV · parte de Wasichiq</div>
+      <div class="panel-h">Resumen ejecutivo · montos con IGV</div>
       <div class="panel-b">
         <div class="specs" id="xspecs"></div>
-        <p class="sub" style="max-width:none;font-size:12px;margin-top:10px">En los contratos ejecutados en consorcio se cuenta solo el porcentaje de participación de Wasichiq. «Acreditable» suma solo los contratos que tienen el enlace al contrato y a su conformidad: es lo que se podrá presentar en una oferta.</p>
+        <p class="sub" style="max-width:none;font-size:11.5px;margin-top:8px">«Acreditable»: contratos con contrato y conformidad adjuntos. En consorcios cuenta solo la parte de Wasichiq.</p>
       </div>
     </div>
     <div id="xcontratos"></div>
@@ -2501,14 +2509,21 @@ function rubroMatriz(){ const M={}, cols=new Set(), fmt=v=>f.format(v);
       return `<td class="num">${x?`<div style="font-weight:600">${fmt(x.a)}</div><div style="font-size:11px;color:var(--muted)">${x.n} contrato(s)${x.s?` · <span style="color:var(--red)">${x.s} sin documentos</span>`:''}</div>`:'<span style="color:var(--muted)">—</span>'}</td>`; }).join('')}<td class="num" style="font-weight:700">${fmt(tot)}</td></tr>`; }).join('')
   }</tbody><tfoot><tr><td class="l"><b>Total</b></td>${orden.map(t=>`<td class="num" style="font-weight:700">${fmt(tc(t))}</td>`).join('')}<td class="num" style="font-weight:700">${fmt(orden.reduce((s,t)=>s+tc(t),0))}</td></tr></tfoot></table></div>
     <p class="sub" style="max-width:none;font-size:12px;margin-top:6px">Monto acreditable: solo contratos con el enlace al contrato y a la conformidad (las bases piden ambos documentos), y solo la parte de Wasichiq en los consorcios.</p>`; }
+const xOpen=new Set();
 function renderSpecs(){
-  const g={}; let tot=0, acr=0;
-  exp.contratos.forEach(c=>{ const k=(c.especialidad||'').trim()||'Sin especialidad'; const m=(+c.monto||0)*partOf(c);
-    g[k]=g[k]||{t:0,a:0,n:0}; g[k].t+=m; g[k].n++; tot+=m; if(c.enlace&&c.enlaceContrato){ g[k].a+=m; acr+=m; } });
+  const g={}; let tot=0, acr=0, listos=0, faltan=0;
+  exp.contratos.forEach(c=>{ const k=(c.especialidad||'').trim()||'Sin especialidad', m=(+c.monto||0)*partOf(c), ok=!!(c.enlace&&c.enlaceContrato);
+    g[k]=g[k]||{t:0,a:0,n:0}; g[k].t+=m; g[k].n++; tot+=m; if(ok){ g[k].a+=m; acr+=m; listos++; } faltan+=(c.enlaceContrato?0:1)+(c.enlace?0:1); });
   const keys=Object.keys(g).sort((a,b)=>g[b].t-g[a].t);
   if(!keys.length){ el('xspecs').innerHTML='<div class="xempty" style="grid-column:1/-1;padding:8px">Se calculará al registrar contratos.</div>'; return; }
-  el('xspecs').innerHTML=`<div class="spec" style="border-top-color:var(--ink)"><div class="sn">Total de la empresa</div><div class="sm">${f.format(tot)}</div><small>${exp.contratos.length} contrato(s) · acreditable ${f.format(acr)}</small></div>`+
-    keys.map((k,i)=>`<div class="spec" style="border-top-color:${SPEC_COLORS[i%SPEC_COLORS.length]}"><div class="sn">${esc(k)}</div><div class="sm">${f.format(g[k].t)}</div><small>${g[k].n} contrato(s) · acreditable ${f.format(g[k].a)}</small></div>`).join('')+`<div style="grid-column:1/-1">${rubroMatriz()}</div>`;
+  const kpi=(t,v,s,col)=>`<div class="spec" style="border-top-color:${col}"><div class="sn">${t}</div><div class="sm">${v}</div><small>${s}</small></div>`;
+  el('xspecs').innerHTML=kpi('Experiencia total',f.format(tot),exp.contratos.length+' contrato(s)','var(--ink)')+
+    kpi('Acreditable en ofertas',f.format(acr),(tot?Math.round(acr/tot*100):0)+'% del total',acr?'var(--green)':'var(--red)')+
+    kpi('Contratos completos',listos+' de '+exp.contratos.length,'con contrato y conformidad',listos===exp.contratos.length?'var(--green)':'var(--gold)')+
+    kpi('Documentos por adjuntar',faltan,faltan?'para acreditar '+f.format(tot-acr):'todo al día',faltan?'var(--red)':'var(--green)')+
+    `<div style="grid-column:1/-1;overflow-x:auto;margin-top:6px"><table class="t" style="font-size:12.5px"><thead><tr><th class="l">Especialidad</th><th>Contratos</th><th>Experiencia</th><th>Acreditable</th></tr></thead><tbody>${
+      keys.map(k=>`<tr><td class="l"><b>${esc(k)}</b></td><td class="num">${g[k].n}</td><td class="num">${f.format(g[k].t)}</td><td class="num" style="font-weight:700">${f.format(g[k].a)}</td></tr>`).join('')}</tbody></table></div>
+    <details style="grid-column:1/-1"><summary class="sub" style="cursor:pointer;font-size:12px">Ver detalle por tipo de servicio</summary>${rubroMatriz()}</details>`;
 }
 function cChips(c){
   return (c.origen==='gestion'?'<span class="chip" style="background:var(--gold-soft);color:var(--gold)">Desde ④ Gestión</span>':'<span class="chip" style="background:var(--inst-soft);color:var(--inst)">Histórico</span>')+
@@ -2527,13 +2542,14 @@ function renderContratos(){
   const list=exp.contratos.filter(c=>!q||[c.entidad,c.objeto,c.especialidad,c.tipo,c.numero].join(' ').toLowerCase().includes(q));
   if(!list.length){ el('xcontratos').innerHTML='<div class="panel"><div class="xempty">Ningún contrato coincide con la búsqueda.</div></div>'; return; }
   el('xcontratos').innerHTML=list.map(c=>{ const a=`data-xc="${esc(c.id)}"`, g=c.origen==='gestion', ro=g?' readonly title="Se edita en ④ Gestión de consultorías"':'';
-    return `<div class="ccard" id="cc-${esc(c.id)}">
-      <div class="ccard-h">
-        <input class="cname" ${a} data-f="objeto" value="${esc(c.objeto)}"${ro} placeholder="Objeto del contrato (como figura en el contrato)" aria-label="Objeto del contrato">
-        <span class="xchips" style="display:flex;gap:6px;flex-wrap:wrap">${cChips(c)}</span>
-        <button class="del" type="button" data-xact="delC" data-id="${esc(c.id)}" title="Quitar contrato" aria-label="Quitar contrato" style="margin-left:auto">×</button>
-      </div>
+    const m=(+c.monto||0)*partOf(c);
+    return `<details class="ccard xc" id="cc-${esc(c.id)}" data-xo="${esc(c.id)}"${xOpen.has(c.id)?' open':''}>
+      <summary class="ccard-h">
+        <span class="xc-t"><b>${esc(c.objeto||'Contrato sin objeto')}</b><small>${esc([c.entidad,c.numero,c.tipo].filter(Boolean).join(' · '))}</small><span class="xchips" style="display:flex;gap:6px;flex-wrap:wrap">${cChips(c)}</span></span>
+        <span class="xc-m"><b>${f.format(m)}</b><small>Ver / editar</small></span>
+      </summary>
       <div class="ccard-b">${g?'<div class="sub" style="font-size:12px;margin-top:6px;padding:6px 10px;border-radius:8px;background:var(--gold-soft)">Viene de ④ Gestión de consultorías: entidad, objeto, número, monto y fechas se actualizan desde allá. Aquí se completan la especialidad, el tipo de servicio, el consorcio y los enlaces.</div>':''}<div class="xgrid" style="margin-top:8px">
+        <div class="xf w2" style="grid-column:1/-1"><label>Objeto del contrato</label><input class="txt" ${a} data-f="objeto" value="${esc(c.objeto)}"${ro} placeholder="Como figura en el contrato"></div>
         <div class="xf w2"><label>Entidad contratante</label><input class="txt" ${a} data-f="entidad" value="${esc(c.entidad)}"${ro} placeholder="Entidad o empresa"></div>
         <div class="xf"><label>N° de contrato u orden</label><input class="txt" ${a} data-f="numero" value="${esc(c.numero)}"${ro}></div>
         <div class="xf"><label>Monto (con IGV)</label><div class="cell"><span class="pp">S/</span><input type="text" inputmode="decimal" class="money-inp" ${a} data-f="monto" value="${fmtMoney(c.monto)}"${ro}></div></div>
@@ -2546,7 +2562,8 @@ function renderContratos(){
         <div class="xf w2"><label>Integrantes del consorcio</label><input class="txt" ${a} data-f="socios" value="${esc(c.socios)}" placeholder="Empresas socias" ${c.consorcio?'':'disabled'}></div>
         <div class="xf w2"><label>Contrato u orden de servicio</label>${urlField(a+' data-f="enlaceContrato"',c.enlaceContrato,'al contrato')}</div>
         <div class="xf w2"><label>Conformidad o constancia de prestación</label>${urlField(a+' data-f="enlace"',c.enlace,'a la conformidad')}</div>
-      </div></div></div>`; }).join('');
+      </div><div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="xdanger" type="button" data-xact="delC" data-id="${esc(c.id)}">Quitar contrato</button></div></div></details>`; }).join('');
+  el('xcontratos').querySelectorAll('details[data-xo]').forEach(d=>d.addEventListener('toggle',()=>{ d.open?xOpen.add(d.dataset.xo):xOpen.delete(d.dataset.xo); }));
 }
 function renderPList(){
   if(!exp.profesionales.length){ el('xplist').innerHTML='<div class="xempty" style="padding:10px 4px">Aún no hay profesionales.</div>'; return; }
@@ -2630,7 +2647,7 @@ function setX(t){
   box.addEventListener('click',e=>{
     const b=e.target.closest('[data-xact]'); if(!b) return;
     const act=b.dataset.xact, id=b.dataset.id;
-    if(act==='addC'){ const c=expNorm({contratos:[{}]}).contratos[0]; exp.contratos.unshift(c); xMsg=''; el('xq').value=''; expSave(); renderExpAll();
+    if(act==='addC'){ const c=expNorm({contratos:[{}]}).contratos[0]; exp.contratos.unshift(c); xOpen.add(c.id); xMsg=''; el('xq').value=''; expSave(); renderExpAll();
       const i=document.querySelector('#cc-'+CSS.escape(c.id)+' input'); if(i) i.focus(); }
     else if(act==='delC'){ const c=exp.contratos.find(x=>x.id===id); if(c&&confirm('¿Quitar el contrato «'+(c.objeto||'sin nombre')+'» de la experiencia?')){ exp.contratos=exp.contratos.filter(x=>x.id!==id); expSave(); renderExpAll(); } }
     else if(act==='fromG'){ fromGestion(); }
@@ -3531,7 +3548,7 @@ function renderDocs(){
 el('modExp').addEventListener('click',ev=>{
   const f=ev.target.closest('[data-xdf]'); if(f){ xDocF=f.dataset.xdf; renderDocs(); return; }
   const b=ev.target.closest('[data-xact="goDoc"]'); if(!b) return;
-  if(b.dataset.tab==='e'){ el('xtab-e').click(); el('xq').value=''; renderContratos();
+  if(b.dataset.tab==='e'){ el('xtab-e').click(); el('xq').value=''; xOpen.add(b.dataset.id); renderContratos();
     const c=document.querySelector('#cc-'+CSS.escape(b.dataset.id)); if(c){ c.scrollIntoView({block:'center'}); const i=c.querySelector('[data-f="enlace"]'); if(i) i.focus(); } }
   else { xSelP=b.dataset.id; el('xtab-p').click(); renderPList(); renderPDet(); window.scrollTo(0,0); }
 });
