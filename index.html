@@ -720,6 +720,7 @@
         <option value="cot">Solicitud de cotización a proveedor</option></select></label>
       <span id="regMios" style="display:flex;gap:8px"><button class="tbtn" type="button" id="regMioNuevo">+ Guardar como motivo nuevo</button><button class="tbtn hidden" type="button" id="regMioBorrar">Quitar este motivo</button></span>
       <label id="regEntL" class="hidden">Entregable<br><select class="sl" name="ent" style="max-width:320px"></select></label>
+      <div id="regReqAviso" class="hidden" style="flex:1 1 100%;color:var(--red);font-size:12.5px;white-space:pre-line"></div>
       <label style="flex:1 1 100%">Asunto<br><input class="txt" name="asunto" required style="width:100%"></label>
       <label>Plazo para atender (días)<br><input class="txt num" type="number" min="0" name="plazo" style="width:90px"></label>
       <label>Estado<br><select class="sl" name="estado"><option value="atendido">Atendido</option><option value="pendiente">Pendiente</option></select></label>
@@ -1660,6 +1661,73 @@ function plResumen(c,ct,ini,dias,fin,total,cobrado){
     cel('Cobro',total&&cobrado>=total-0.5?'Cobrado':'Pendiente',f.format(total&&cobrado>=total-0.5?cobrado:total-cobrado),total&&cobrado>=total-0.5?'var(--green)':'var(--gold)')
   }</div>`;
 }
+/* ---------- Lo que pide la orden / TDR en cada entregable ---------- */
+const reqDraft={}, reqMsg={}, reqFile={};
+function reqBloque(e,ci,ei,dl){
+  const l=e.requisitos||[], ok=l.filter(x=>x.ok).length, a=`data-c="${ci}" data-e="${ei}"`, q=dl?daysB(today(),dl):null;
+  const falta=l.length-ok, alerta=falta&&!parseD(e.fechaEnt)&&q!==null&&q<=7;
+  return `<div class="obs">
+    <div class="obs-h">Lo que piden (orden / TDR)${l.length?' · '+ok+' de '+l.length+' listo':''}</div>
+    ${alerta?`<div style="color:var(--red);font-weight:600;font-size:12.5px;margin-bottom:6px">Falta${falta>1?'n':''} ${falta} y ${q<0?'la entrega venció hace '+(-q)+' d':q===0?'la entrega es hoy':'quedan '+q+' d'}</div>`:''}
+    ${l.map(x=>`<div style="display:flex;gap:8px;align-items:flex-start;font-size:13px;padding:2px 0"><input type="checkbox" data-req="ok" ${a} data-id="${esc(x.id)}"${x.ok?' checked':''}><span style="flex:1;${x.ok?'color:var(--muted);text-decoration:line-through':''}">${esc(x.t)}</span><button type="button" class="del" data-req="del" ${a} data-id="${esc(x.id)}" title="Quitar">×</button></div>`).join('')||'<div style="font-size:11.5px;color:var(--muted)">Aún no está cargado lo que piden.</div>'}
+    <div class="lnkrow" style="margin-top:6px;max-width:640px"><input class="txt" data-req="new" ${a} placeholder="Escribe algo que piden y presiona Enter"><button type="button" class="addmini" data-req="add" ${a}>+ Agregar</button></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;font-size:12px"><span>O léelo de la orden o TDR:</span><input type="file" data-req="file" ${a} accept=".pdf,.doc,.docx,.txt,.jpg,.jpeg,.png"><button type="button" class="addmini" data-req="leer" ${a}>Leer documento</button></div>
+    ${reqMsg[e.id]?`<div class="hint" style="margin-top:4px">${esc(reqMsg[e.id])}</div>`:''}
+    ${reqDraft[e.id]!=null?`<div style="margin-top:6px;font-size:12px">Revisa la propuesta: una línea por cada cosa que piden. Borra o corrige lo que sobre.<textarea class="txt" data-req="draft" ${a} rows="10" style="width:100%">${esc(reqDraft[e.id])}</textarea>
+      <button type="button" class="tbtn" data-req="usar" ${a}>Agregar a la lista</button> <button type="button" class="tbtn" data-req="cerrar" ${a}>Descartar</button></div>`:''}
+  </div>`;
+}
+function reqExtraer(texto){
+  const l=texto.split('\n').map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean);
+  let i=l.findIndex(x=>/productos? esperados?|entregables?\b|contenido (del|m[ií]nimo)/i.test(x));
+  if(i<0) return [];
+  const out=[];
+  for(let n=i+1;n<l.length&&n<i+70;n++){
+    const x=l[n];
+    if(out.length>1&&/^\d{1,2}\.?\s+[A-ZÁÉÍÓÚÑ ,\/()]{8,}$/.test(x)) break;
+    const marca=/^([•▪➢✓\-–*]|[a-z][.)]|\d{1,2}(\.\d+)*[.)]?)\s+/i, t=x.replace(marca,'');
+    if(!out.length||marca.test(x)||/[.:;]$/.test(out[out.length-1])) out.push(t); else out[out.length-1]+=' '+t;
+  }
+  return out.filter(x=>x.length>3);
+}
+/* Google Drive convierte el archivo a documento (lee también escaneados); la copia temporal va a la papelera */
+async function reqLeerArchivo(file){
+  if(/\.txt$/i.test(file.name)) return file.text();
+  await drvToken();
+  const sep='wasichiq'+Date.now(), meta={name:'lectura temporal de la app',mimeType:'application/vnd.google-apps.document'};
+  const cuerpo=new Blob(['--'+sep+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(meta)+'\r\n--'+sep+'\r\nContent-Type: '+(file.type||'application/octet-stream')+'\r\n\r\n',file,'\r\n--'+sep+'--']);
+  const f=await drvApi('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&ocrLanguage=es&fields=id',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+sep},body:cuerpo});
+  try{
+    const r=await fetch('https://www.googleapis.com/drive/v3/files/'+f.id+'/export?mimeType=text/plain',{headers:{Authorization:'Bearer '+drvTok}});
+    if(!r.ok) throw new Error('Drive respondió '+r.status);
+    return await r.text();
+  } finally { await drvApi('https://www.googleapis.com/drive/v3/files/'+f.id+'?fields=id',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({trashed:true})}).catch(()=>{}); }
+}
+const reqEnt=t=>state.consultancies[+t.dataset.c].entregables[+t.dataset.e];
+function reqSumar(e,textos){ const l=e.requisitos||(e.requisitos=[]);
+  textos.map(t=>t.trim()).filter(Boolean).forEach((t,i)=>l.push({id:Date.now()+'-'+i+'-'+l.length,t,ok:false})); }
+el('pwrap').addEventListener('change',ev=>{ const t=ev.target, k=t.dataset.req; if(!k) return; const e=reqEnt(t);
+  if(k==='ok'){ const x=(e.requisitos||[]).find(z=>z.id===t.dataset.id); if(x){ x.ok=t.checked; renderPlazos(); } }
+  else if(k==='file'){ reqFile[e.id]=t.files[0]; gmScript().catch(()=>{}); }
+});
+el('pwrap').addEventListener('input',ev=>{ const t=ev.target; if(t.dataset.req==='draft') reqDraft[reqEnt(t).id]=t.value; });
+el('pwrap').addEventListener('keydown',ev=>{ const t=ev.target; if(t.dataset.req!=='new'||ev.key!=='Enter') return; ev.preventDefault();
+  if(t.value.trim()){ reqSumar(reqEnt(t),[t.value]); const c=t.dataset.c, n=t.dataset.e; renderPlazos(); const s=el('pwrap').querySelector('[data-req="new"][data-c="'+c+'"][data-e="'+n+'"]'); if(s) s.focus(); } });
+el('pwrap').addEventListener('click',async ev=>{ const b=ev.target.closest('button[data-req]'); if(!b) return; const k=b.dataset.req, e=reqEnt(b);
+  if(k==='add'){ const i=b.parentNode.querySelector('input'); if(i.value.trim()){ reqSumar(e,[i.value]); renderPlazos(); } }
+  else if(k==='del'){ const x=(e.requisitos||[]).find(z=>z.id===b.dataset.id); if(x&&confirm('¿Quitar «'+x.t.slice(0,80)+'» de la lista?')){ e.requisitos=e.requisitos.filter(z=>z!==x); renderPlazos(); } }
+  else if(k==='usar'){ reqSumar(e,(reqDraft[e.id]||'').split('\n')); delete reqDraft[e.id]; delete reqMsg[e.id]; renderPlazos(); }
+  else if(k==='cerrar'){ delete reqDraft[e.id]; delete reqMsg[e.id]; renderPlazos(); }
+  else if(k==='leer'){ const file=reqFile[e.id];
+    if(!file){ reqMsg[e.id]='Primero elige el archivo de la orden o del TDR.'; renderPlazos(); return; }
+    reqMsg[e.id]='Leyendo «'+file.name+'»… puede tardar un minuto.'; b.disabled=true;
+    const p=reqLeerArchivo(file); renderPlazos();
+    try{ const texto=await p, items=reqExtraer(texto);
+      reqDraft[e.id]=items.length?items.join('\n'):texto.replace(/\n\s*\n+/g,'\n').trim();
+      reqMsg[e.id]=items.length?'Encontré la parte de entregables. Revísala antes de agregarla.':'No ubiqué la parte de entregables: te dejo el texto completo para que te quedes solo con lo que piden.';
+    }catch(err){ reqMsg[e.id]='No se pudo leer: '+err.message; }
+    delete reqFile[e.id]; renderPlazos(); }
+});
 function renderPlazos(){
   const t=today();
   let venc=0,pv=0,enp=0,rev=0,cum=0,atr=0;
@@ -1754,6 +1822,7 @@ function renderPlazos(){
           <div class="df"><label>Días de retraso</label><span class="dv" style="color:${ret>0?'var(--red)':'var(--green)'}">${ret>0?ret+(entregado?' d':' d (en curso)'):'0'}</span></div>
           <div class="df" style="flex:1;min-width:220px"><label>Enlace del entregable presentado (URL)</label><div class="lnkrow"><input class="txt" data-c="${ci}" data-e="${ei}" data-f="enlaceEnt" value="${esc(e.enlaceEnt||'')}" placeholder="https://…">${safeUrl(e.enlaceEnt)?`<a class="lnk" href="${esc(safeUrl(e.enlaceEnt))}" target="_blank" rel="noopener" title="Abrir">↗</a>`:''}</div></div>
         </div>
+        ${reqBloque(e,ci,ei,dl)}
         <div class="obs">
           <div class="obs-h">Revisión por cliente</div>
           ${obs||'<div style="font-size:11.5px;color:var(--muted);margin-bottom:7px">Sin observaciones registradas.</div>'}
@@ -2512,6 +2581,9 @@ function regMotivos(d,carta){
   const c=os?state.consultancies.find(x=>String(x.id)===String(f.cid.value)):null, es=(c&&c.entregables)||[], antes=f.ent.value;
   f.ent.innerHTML=es.map((e,i)=>`<option value="${esc(e.id)}">${esc((es.length===1?'Único entregable':'Entregable '+(i+1))+(e.desc?' · '+e.desc.slice(0,60):''))}</option>`).join('')||'<option value="">Sin entregables registrados</option>';
   if(es.some(e=>String(e.id)===antes)) f.ent.value=antes;
+  const ee=es.find(e=>String(e.id)===f.ent.value), faltan=carta&&['ent','lev'].includes(f.plantilla.value)&&ee?(ee.requisitos||[]).filter(x=>!x.ok):[];
+  el('regReqAviso').classList.toggle('hidden',!faltan.length);
+  el('regReqAviso').textContent=faltan.length?'Ojo, en este entregable todavía falta:\n• '+faltan.map(x=>x.t).join('\n• '):'';
   el('regMotivo').classList.toggle('hidden',!carta);
   el('regEntL').classList.toggle('hidden',!(carta&&os&&['ent','lev','pago'].includes(f.plantilla.value)));
 }
