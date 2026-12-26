@@ -3108,7 +3108,7 @@ function setL(t){
    postMessage; la app los valida y guarda en la tabla wasichiq_vigia.
    ===================================================================== */
 const VIG_TABLE='wasichiq_vigia', OECE_ORIGIN='https://contratacionesabiertas.oece.gob.pe', VIG_ORIGINS=[OECE_ORIGIN,'https://prod6.seace.gob.pe'], VIG_DIAS=60;
-let vig={items:[],actualizado:'',desde:'',_updated:0}, vRel=false, vAb=true, vShow=100, vInt=false;
+let vig={items:[],actualizado:'',desde:'',_updated:0}, vRel=false, vAb=true, vShow=100, vInt=false, vFue='';
 const esInteresante=o=>(lic.interesantes||[]).includes(o);
 /* Tipo de servicio de cada convocatoria, deducido del objeto (el primero que coincide) */
 const VTIPOS=[
@@ -3285,7 +3285,7 @@ let vigApi={
 /* Misma lógica en memoria (pruebas y respaldo) */
 function vigMem(){ const db=new Map(), N=v=>v||null;
   const plazo=r=>r.fuente==='cm'?(r.cotiz_hasta||r.consultas_hasta):r.consultas_hasta;
-  const base=(a,o)=>{ o=o||{}; const A={...a,...o}; return [...db.values()].filter(c=>(!A.p_q||c.texto.includes(A.p_q))&&(!A.p_rubros||A.p_rubros.includes(c.rubro))
+  const base=(a,o)=>{ o=o||{}; const A={...a,...o}; return [...db.values()].filter(c=>(!A.p_q||c.texto.includes(A.p_q))&&(!A.p_fuente||c.fuente===A.p_fuente)&&(!A.p_rubros||A.p_rubros.includes(c.rubro))
       &&(!A.p_tipos||c.tipos.some(t=>A.p_tipos.includes(t)))&&(!A.p_esps||A.p_esps.includes(c.esp))&&(!A.p_regiones||A.p_regiones.includes(c.region))
       &&(!A.p_solo||(A.p_star||[]).includes(c.ocid))&&(!A.p_excl||!A.p_excl.includes(c.ocid))&&(!A.p_abiertas||(plazo(c)&&plazo(c)>=A.p_hoy))); };
   const agr=(rows,k)=>{ const o={}; rows.forEach(r=>(k==='tipos'?r.tipos:[r[k]]).forEach(v=>o[v]=(o[v]||0)+1)); return o; };
@@ -3301,7 +3301,7 @@ function vigMem(){ const db=new Map(), N=v=>v||null;
       return rows.slice(a.p_desde||0,(a.p_desde||0)+(a.p_limite||100)); },
     conteos:async a=>({total:base(a,{p_abiertas:false}).length,abiertas:base(a,{p_abiertas:true}).length,mostradas:base(a).length,
       interesantes:base(a,{p_solo:true,p_abiertas:false}).length,rubros:agr(base(a,{p_rubros:null,p_tipos:null}),'rubro'),
-      tipos:agr(base(a,{p_rubros:['consultoria'],p_tipos:null}),'tipos'),regiones:agr(base(a,{p_regiones:null}),'region'),en_bandeja:db.size}),
+      tipos:agr(base(a,{p_rubros:['consultoria'],p_tipos:null}),'tipos'),regiones:agr(base(a,{p_regiones:null}),'region'),fuentes:agr(base(a,{p_fuente:null}),'fuente'),en_bandeja:db.size}),
     podar:async a=>{ let n=0; [...db.values()].forEach(c=>{ if((c.fecha_pub||c.visto)<a.p_lim&&(!plazo(c)||plazo(c)<a.p_hoy)&&!(a.p_keep||[]).includes(c.ocid)){ db.delete(c.ocid); n++; } }); return n; },
     conocidos:async()=>[...db.values()].filter(c=>c.detalle).map(c=>c.ocid),
     porOcid:async os=>os.map(o=>db.get(o)).filter(Boolean), _db:db };
@@ -3380,7 +3380,7 @@ async function vigCargarMarcadas(){ const falt=(lic.interesantes||[]).filter(o=>
 function vigParams(){ const mias=misEsp(); const esps=Object.keys(ESP_KW).filter(k=>mias.some(m=>sameish(m,k)));
   return {p_q:nrm(el('lq').value)||null, p_rubros:vRubro==='todo'?null:[vRubro], p_tipos:(vRubro==='consultoria'&&vTipos.size)?[...vTipos]:null,
     p_esps:vRel?(esps.length?esps:['(ninguna)']):null, p_regiones:vRegiones.size?[...vRegiones]:null, p_star:lic.interesantes||[], p_solo:vInt,
-    p_excl:lic.descartados.length?lic.descartados:null, p_abiertas:vAb, p_hoy:todayISO()}; }
+    p_excl:lic.descartados.length?lic.descartados:null, p_abiertas:vAb, p_hoy:todayISO(), ...(vFue?{p_fuente:vFue}:{})}; }
 let _vigReq=0, _vigPrimera=true;
 async function renderBandeja(){
   const req=++_vigReq, box=el('lcards');
@@ -3408,14 +3408,15 @@ function pintarBandeja(cn,rows){
   const ordBar=`<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;flex-basis:100%;border-top:1px solid var(--hair);padding-top:10px">
     <a href="#" data-seaceayuda class="sub" style="font-size:11.5px;color:var(--inst)">¿Cómo abrir la convocatoria en el SEACE?</a>
     <label class="exp-lbl" for="vord" style="margin-left:auto">Ordenar por</label><select class="sl" id="vord" style="width:auto">${[['pub','Más recientes'],['cierre','Plazo por cerrar'],['valor','Mayor valor referencial']].map(([k,l])=>`<option value="${k}"${k===vOrd?' selected':''}>${l}</option>`).join('')}</select></div>`;
+  const F=cn.fuentes, fueBar=!F?'':`<div style="display:flex;gap:6px;flex-wrap:wrap;flex-basis:100%">${[['','Todas',(F.oece||0)+(F.cm||0)],['oece','Concursos',F.oece||0],['cm','Contratos menores',F.cm||0]].map(([k,l,n])=>`<button class="mfil" type="button" data-vfue="${k}" aria-pressed="${vFue===k}">${l} (${n.toLocaleString('en-US')})</button>`).join('')}</div>`;
   const head=`<div class="panel"><div class="panel-b" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between">
-    <div style="font-size:13px;flex:1 1 520px">${vigFuentesHTML()}<div style="margin-top:6px;color:var(--muted);font-size:12px">${(cn.en_bandeja||0).toLocaleString('en-US')} convocatorias en la bandeja (consultorías, obras y servicios de los últimos ${VIG_DIAS} días)</div></div><button class="tbtn" type="button" data-vigiaayuda style="background:var(--gold);color:#fff;border-color:var(--gold);flex:none">↻ Actualizar con el Vigía</button>
+    <div style="font-size:13px;flex:1 1 520px">${vigFuentesHTML()}<div style="margin-top:6px;color:var(--muted);font-size:12px">${(cn.en_bandeja||0).toLocaleString('en-US')} convocatorias en la bandeja (consultorías, obras y servicios de los últimos ${VIG_DIAS} días)</div></div><button class="tbtn" type="button" data-vigiaayuda style="background:var(--gold);color:#fff;border-color:var(--gold);flex:none">↻ Actualizar con el Vigía</button>${fueBar}
     <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="mfil" type="button" data-vab="1" aria-pressed="${vAb}" title="Concursos con consultas abiertas y contratos menores con cotización abierta">Plazo abierto (${cn.abiertas||0})</button><button class="mfil" type="button" data-vab="0" aria-pressed="${!vAb}" title="Incluye las que ya tienen el plazo cerrado">Todos los plazos (${cn.total||0})</button>
     <button class="mfil" type="button" data-vint aria-pressed="${vInt}" title="Solo las que marcaste con la estrella" style="${vInt?'':'color:var(--gold);border-color:var(--gold)'}">★ Interesantes (${cn.interesantes||0})</button>${(cn.interesantes||0)>0?`<button class="mfil" type="button" data-vbases title="Bases de todas las convocatorias marcadas con la estrella" style="color:var(--gold);border-color:var(--gold)">↓ Bases de las marcadas</button>`:''}
     <span style="width:1px;background:var(--hair);margin:0 4px"></span><button class="mfil" type="button" data-vrel="0" aria-pressed="${!vRel}">Cualquier especialidad</button>
     <button class="mfil" type="button" data-vrel="1" aria-pressed="${vRel}" ${mias.length?'':'disabled title="Carga experiencia o socios para usar este filtro"'}>Relacionadas con nuestra experiencia</button></div>${rubBar}${tipoBar}${ordBar}</div></div>`;
-  const n=cn.mostradas||0, hayF=!!q||vRel||vTipos.size>0||vInt||vRegiones.size>0;
-  const res=`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:-6px 2px 10px;font-size:13.5px"><span>Mostrando <b>${rows.length<n?rows.length+' de '+n.toLocaleString('en-US'):n.toLocaleString('en-US')}</b> ${n===1?'convocatoria':'convocatorias'} · ${vRubro==='todo'?'todos los rubros':RUBROS[vRubro].toLowerCase()}${vAb?' con plazo abierto':''}${q?` que ${n===1?'contiene':'contienen'} «${esc(q)}»`:''}${vRegiones.size?' · región: '+[...vRegiones].map(r=>esc(regBonito(r))).join(', '):''}${vTipos.size&&vRubro==='consultoria'?' · tipo: '+[...vTipos].map(k=>esc(vTipoLbl(k).toLowerCase())).join(', '):''}${vRel?' · solo relacionadas con la experiencia':''}${vInt?' · solo las marcadas como interesantes':''}</span>${hayF?'<button class="addmini" type="button" data-vact="limpiar" style="margin:0">Quitar filtros</button>':''}</div>`;
+  const n=cn.mostradas||0, hayF=!!q||!!vFue||vRel||vTipos.size>0||vInt||vRegiones.size>0;
+  const res=`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:-6px 2px 10px;font-size:13.5px"><span>Mostrando <b>${rows.length<n?rows.length+' de '+n.toLocaleString('en-US'):n.toLocaleString('en-US')}</b> ${n===1?'convocatoria':'convocatorias'} · ${vRubro==='todo'?'todos los rubros':RUBROS[vRubro].toLowerCase()}${vFue?(vFue==='cm'?' · contratos menores':' · concursos'):''}${vAb?' con plazo abierto':''}${q?` que ${n===1?'contiene':'contienen'} «${esc(q)}»`:''}${vRegiones.size?' · región: '+[...vRegiones].map(r=>esc(regBonito(r))).join(', '):''}${vTipos.size&&vRubro==='consultoria'?' · tipo: '+[...vTipos].map(k=>esc(vTipoLbl(k).toLowerCase())).join(', '):''}${vRel?' · solo relacionadas con la experiencia':''}${vInt?' · solo las marcadas como interesantes':''}</span>${hayF?'<button class="addmini" type="button" data-vact="limpiar" style="margin:0">Quitar filtros</button>':''}</div>`;
   if(!(cn.en_bandeja>0)){ el('lcards').innerHTML=head+'<div class="panel"><div class="xempty">La bandeja está vacía. El Vigía la llena con las convocatorias publicadas en el OECE y en el buscador de contratos menores.</div></div>'; return; }
   if(!rows.length){ el('lcards').innerHTML=head+res+'<div class="panel"><div class="xempty">Ninguna convocatoria coincide con los filtros.</div></div>'; return; }
   const hoy=today(), chip=(t,bg,fg)=>`<span class="chip" style="background:${bg};color:${fg};margin-top:3px;display:inline-block">${t}</span> `;
@@ -3452,10 +3453,11 @@ el('modLic').addEventListener('click',ev=>{
   const tp=ev.target.closest('[data-vtipo]'); if(tp){ const k=tp.dataset.vtipo; if(!k) vTipos.clear(); else if(vTipos.has(k)) vTipos.delete(k); else vTipos.add(k);
     vShow=100; renderLList(); return; }
   const vi=ev.target.closest('[data-vint]'); if(vi){ vInt=!vInt; vShow=100; renderLList(); return; }
+  const u=ev.target.closest('[data-vfue]'); if(u){ vFue=u.dataset.vfue; vShow=100; renderLList(); return; }
   const a=ev.target.closest('[data-vab]'); if(a){ vAb=a.dataset.vab==='1'; vShow=100; renderLList(); return; }
   const b=ev.target.closest('[data-vact]'); if(!b) return; const x=vigCache.get(b.dataset.ocid);
   if(b.dataset.vact==='more'){ vShow+=100; renderLList(); return; }
-  if(b.dataset.vact==='limpiar'){ vTipos.clear(); vRel=false; vInt=false; vRegiones.clear(); vRegGuardar(); el('lq').value=''; vShow=100; renderLList(); return; }
+  if(b.dataset.vact==='limpiar'){ vTipos.clear(); vFue=''; vRel=false; vInt=false; vRegiones.clear(); vRegGuardar(); el('lq').value=''; vShow=100; renderLList(); return; }
   if(!x) return;
   if(b.dataset.vact==='star'){ const s=lic.interesantes||(lic.interesantes=[]); const k=s.indexOf(x.ocid); if(k>=0) s.splice(k,1); else s.push(x.ocid); licSave(); renderLList(); return; }
   if(b.dataset.vact==='desc'){ if(!lic.descartados.includes(x.ocid)) lic.descartados.push(x.ocid); licSave(); renderLList(); }
@@ -3554,7 +3556,7 @@ function renderVenc(){
 ['modHome','modDash'].forEach(id=>el(id).addEventListener('click',ev=>{ const b=ev.target.closest('[data-hgo]'); if(!b) return;
   if(b.dataset.hgo==='lic'){ lOpen=b.dataset.id; location.hash='licitaciones'; }
   else if(b.dataset.hgo==='vigia'){ lOpen=null; lView='bandeja'; if(location.hash==='#licitaciones') renderLic(); else location.hash='licitaciones'; setTimeout(vigiaAyuda,300); }
-  else if(b.dataset.hgo==='estrella'){ lOpen=null; lView='bandeja'; vInt=true; vAb=true; if(location.hash==='#licitaciones') renderLic(); else location.hash='licitaciones'; }
+  else if(b.dataset.hgo==='estrella'){ lOpen=null; lView='bandeja'; vInt=true; vAb=true; vFue=''; if(location.hash==='#licitaciones') renderLic(); else location.hash='licitaciones'; }
   else location.hash=b.dataset.hgo; }));
 
 /* =====================================================================
