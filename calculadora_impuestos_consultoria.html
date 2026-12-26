@@ -697,6 +697,7 @@
     </div>
     <div class="toolbar"><button class="tbtn" type="button" data-go="inicio">← Módulos</button></div>
   </div>
+  <div id="regDrv" class="savestatus" role="status" style="display:block;margin:6px 0;font-size:13px"></div>
   <div id="regAlertas"></div>
   <div class="panel"><div class="panel-h" id="regTit">Nuevo documento</div><div class="panel-b">
     <form id="regForm" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;font-size:12px">
@@ -2505,7 +2506,7 @@ function regPintar(){
   const g={}; l.forEach(d=>(g[regGrupo(d)]=g[regGrupo(d)]||[]).push(d));
   el('regOut').innerHTML=Object.keys(g).sort().map(k=>`<div class="panel"><div class="panel-h">${esc(k)} (${g[k].length})</div><div class="panel-b" style="overflow-x:auto"><table style="width:100%;font-size:12.5px"><tbody>${
     g[k].sort((a,b)=>(a.fecha||'').localeCompare(b.fecha||'')||(a.numero||'').localeCompare(b.numero||'')).map(d=>{ const v=regVence(d);
-      return `<tr><td class="l" style="white-space:nowrap">${d.fecha?fmtD(d.fecha):'—'}</td><td class="l">${d.sentido==='enviado'?'↗ Enviado':'↘ Recibido'}</td><td class="l"><b>${esc(d.numero)}</b><br><span style="color:var(--muted)">${esc(d.asunto)}</span></td><td class="l" style="white-space:nowrap">${v?'vence '+fmtDO(v):''}</td><td class="l">${d.estado==='pendiente'?'<b style="color:var(--gold)">Pendiente</b>':'Atendido'}</td><td class="l" style="white-space:nowrap">${safeUrl(d.enlace)?`<a class="lnk" href="${esc(safeUrl(d.enlace))}" target="_blank" rel="noopener">↗</a> `:''}${d.carta?`<button type="button" class="tbtn" data-dword="${d.id}">Word</button> `:''}<button type="button" class="tbtn" data-ded="${d.id}">Editar</button> <button type="button" class="del" data-ddel="${d.id}" title="Borrar">×</button></td></tr>`; }).join('')
+      return `<tr><td class="l" style="white-space:nowrap">${d.fecha?fmtD(d.fecha):'—'}</td><td class="l">${d.sentido==='enviado'?'↗ Enviado':'↘ Recibido'}</td><td class="l"><b>${esc(d.numero)}</b><br><span style="color:var(--muted)">${esc(d.asunto)}</span></td><td class="l" style="white-space:nowrap">${v?'vence '+fmtDO(v):''}</td><td class="l">${d.estado==='pendiente'?'<b style="color:var(--gold)">Pendiente</b>':'Atendido'}</td><td class="l" style="white-space:nowrap">${safeUrl(d.enlace)?`<a class="lnk" href="${esc(safeUrl(d.enlace))}" target="_blank" rel="noopener">↗</a> `:''}${d.carta?`<button type="button" class="tbtn" data-dword="${d.id}">Word</button> <button type="button" class="tbtn" data-ddrv="${d.id}">Drive</button> `:''}<button type="button" class="tbtn" data-ded="${d.id}">Editar</button> <button type="button" class="del" data-ddel="${d.id}" title="Borrar">×</button></td></tr>`; }).join('')
   }</tbody></table></div></div>`).join('')||'<p class="hint">Aún no hay documentos registrados.</p>';
 }
 const REG_LIBRES=['numero','para','atencion','ref','cuerpo'];
@@ -2519,11 +2520,12 @@ el('regForm').addEventListener('submit',ev=>{
   if(d.sentido==='enviado'&&d.clase==='Carta'){ const f=el('regForm').elements; const c={para:f.para.value.trim(),atencion:f.atencion.value.trim(),ref:f.ref.value.trim(),cuerpo:f.cuerpo.value.trim()};
     if(ev.submitter&&ev.submitter.id==='regWord'||(viejo&&viejo.carta)) d.carta=c; }
   if(viejo) Object.assign(viejo,d); else l.push(Object.assign({id:Date.now()},d));
-  autosave(); if(ev.submitter&&ev.submitter.id==='regWord') cartaDescargar(d); regInicio();
+  autosave(); const nuevo=viejo||l[l.length-1]; regInicio(); if(ev.submitter&&ev.submitter.id==='regWord'){ cartaDescargar(nuevo); cartaADrive(nuevo.id); }
 });
 el('regNo').addEventListener('click',regLimpiar);
 el('regOut').addEventListener('click',ev=>{
   const w=ev.target.closest('[data-dword]'); if(w){ const d=regs().find(x=>String(x.id)===w.dataset.dword); if(d) cartaDescargar(d); return; }
+  const dv=ev.target.closest('[data-ddrv]'); if(dv){ const d=regs().find(x=>String(x.id)===dv.dataset.ddrv); if(d) cartaADrive(d.id); return; }
   const ed=ev.target.closest('[data-ded]'), del=ev.target.closest('[data-ddel]');
   if(ed){ const d=regs().find(x=>String(x.id)===ed.dataset.ded); if(!d) return; regEdit=d.id; const f=el('regForm').elements;
     ['sentido','clase','tipo','cid','grupo','fecha','numero','asunto','plazo','estado','enlace'].forEach(k=>{ f[k].value=d[k]==null?'':d[k]; });
@@ -4136,6 +4138,44 @@ function cartaNombre(d){
   return ((n?'Carta '+n.slice(-3):'Carta')+' - '+(d.codigo||'').replace(/^OS/,'OS ')+' - '+(d.asunto||'').slice(0,60)).replace(/[\\/:*?"<>|]+/g,' ').trim()+'.docx';
 }
 const cartaDescargar=d=>dl(cartaDocx(d),cartaNombre(d));
+/* ---------- guardar la carta en el Drive de la empresa (permiso drive.file: solo lo que crea la app) ---------- */
+const DRV_SCOPE='https://www.googleapis.com/auth/drive.file', DRV_CUENTA='wasichiq.consultores@gmail.com', DRV_CARPETA='Wasichiq App - Cartas';
+let drvTok='', drvExp=0;
+const drvEst=t=>{ el('regDrv').textContent=t; };
+window.addEventListener('hashchange',()=>{ if(location.hash==='#documentos') gmScript().catch(()=>{}); });
+if(location.hash==='#documentos') gmScript().catch(()=>{});
+async function drvToken(){
+  if(drvTok&&Date.now()<drvExp) return drvTok;
+  await gmScript();
+  return new Promise((ok,ko)=>{
+    google.accounts.oauth2.initTokenClient({client_id:GM_ID,scope:DRV_SCOPE,login_hint:DRV_CUENTA,
+      callback:r=>{ if(r.error) return ko(new Error(r.error)); if(!google.accounts.oauth2.hasGrantedAllScopes(r,DRV_SCOPE)) return ko(new Error('falta marcar el permiso de Drive')); drvTok=r.access_token; drvExp=Date.now()+(+r.expires_in-60)*1000; ok(drvTok); },
+      error_callback:e=>ko(new Error(e.type==='popup_failed_to_open'?'el navegador bloqueó la ventana de Google; permítela y vuelve a intentar':e.type==='popup_closed'?'se cerró la ventana de Google':e.type))}).requestAccessToken();
+  });
+}
+async function drvApi(url,opt){
+  const r=await fetch(url,Object.assign({},opt,{headers:Object.assign({Authorization:'Bearer '+drvTok},(opt||{}).headers)}));
+  if(r.status===401) drvTok='';
+  if(!r.ok) throw new Error('Drive respondió '+r.status+(r.status===403?' (¿está activada la API de Google Drive?)':''));
+  return r.json();
+}
+async function cartaADrive(id){
+  const d=regs().find(x=>x.id===id); if(!d) return;
+  try{
+    drvEst('Guardando en Drive…'); await drvToken();
+    const G='https://www.googleapis.com/drive/v3/';
+    const yo=await drvApi(G+'about?fields=user(emailAddress)');
+    if((yo.user.emailAddress||'').toLowerCase()!==DRV_CUENTA){ drvTok=''; throw new Error('elegiste otra cuenta; usa '+DRV_CUENTA); }
+    const q="name='"+DRV_CARPETA+"' and mimeType='application/vnd.google-apps.folder' and trashed=false";
+    let carpeta=((await drvApi(G+'files?fields=files(id)&q='+encodeURIComponent(q))).files||[])[0];
+    if(!carpeta) carpeta=await drvApi(G+'files?fields=id',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:DRV_CARPETA,mimeType:'application/vnd.google-apps.folder'})});
+    /* si la carta ya estaba en Drive se reemplaza, sin crear copias */
+    const meta=d.driveId?{name:cartaNombre(d)}:{name:cartaNombre(d),parents:[carpeta.id]}, sep='wasichiq'+Date.now();
+    const cuerpo=new Blob(['--'+sep+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(meta)+'\r\n--'+sep+'\r\nContent-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document\r\n\r\n',cartaDocx(d),'\r\n--'+sep+'--']);
+    const f=await drvApi('https://www.googleapis.com/upload/drive/v3/files'+(d.driveId?'/'+d.driveId:'')+'?uploadType=multipart&fields=id,webViewLink',{method:d.driveId?'PATCH':'POST',headers:{'Content-Type':'multipart/related; boundary='+sep},body:cuerpo});
+    d.driveId=f.id; d.enlace=f.webViewLink; autosave(); regPintar(); drvEst('✓ Guardada en Drive, carpeta «'+DRV_CARPETA+'»');
+  }catch(e){ drvEst('No se guardó en Drive: '+e.message+'. La carta quedó registrada; puedes reintentar con el botón «Drive».'); }
+}
 
 /* ---------- Contenido de los anexos ---------- */
 function asignarPersonal(p){
