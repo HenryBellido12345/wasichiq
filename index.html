@@ -714,10 +714,12 @@
       <label style="flex:1;min-width:240px">Enlace al archivo en Drive<br><input class="txt" name="enlace" placeholder="https://…" style="width:100%"></label>
       <div id="regCarta" style="flex:1 1 100%;display:flex;gap:10px;flex-wrap:wrap">
         <b style="flex:1 1 100%;font-size:13px">Datos de la carta en Word</b>
+        <label style="flex:1 1 100%">Plantilla<br><select class="txt" name="plantilla"><option value="">Carta simple</option><option value="cot">Solicitud de cotización a proveedor</option></select></label>
         <label style="flex:1;min-width:220px">Señores<br><input class="txt" name="para" style="width:100%"></label>
         <label style="flex:1;min-width:220px">Atención<br><input class="txt" name="atencion" style="width:100%"></label>
         <label style="flex:1 1 100%">Referencia (una por línea)<br><textarea class="txt" name="ref" rows="2" style="width:100%"></textarea></label>
         <label style="flex:1 1 100%">Texto de la carta (deja una línea en blanco entre párrafos)<br><textarea class="txt" name="cuerpo" rows="7" style="width:100%"></textarea></label>
+        <label id="regItems" class="hidden" style="flex:1 1 100%">Cuadro de insumos (copia las celdas en Excel y pégalas aquí; columnas: código, descripción, unidad, cantidad)<br><textarea class="txt" name="items" rows="6" style="width:100%;white-space:pre"></textarea></label>
       </div>
       <button class="tbtn" type="submit" id="regWord" style="background:var(--inst);border-color:var(--inst);color:#fff;font-weight:600">Guardar en Drive</button>
       <button class="tbtn" type="submit">Guardar</button>
@@ -2483,10 +2485,12 @@ function regAjustar(){
   if(regEdit===null&&(!f.numero.value||f.numero.dataset.auto==='1')){
     const auto=d.sentido==='enviado'&&d.clase==='Carta'; f.numero.value=auto?regSiguiente(d):''; f.numero.dataset.auto=auto?'1':'0'; }
   const carta=d.sentido==='enviado'&&d.clase==='Carta';
+  el('regItems').classList.toggle('hidden',f.plantilla.value!=='cot');
   el('regCarta').classList.toggle('hidden',!carta); el('regWord').classList.toggle('hidden',!carta);
   if(carta&&regEdit===null){ const c=d.tipo==='OS'?state.consultancies.find(x=>String(x.id)===String(d.cid)):null, os=c?regOS(c):'';
     const prop={para:c?(c.cliente||''):'',ref:os?'Orden de Servicio N° '+os:'',
       cuerpo:'Me dirijo a usted con un cordial saludo, y a la vez hago de su conocimiento que'+(os?', en cumplimiento de la orden de servicio de la referencia,':'')+' se remite lo indicado en el asunto.\n\nSin otro particular, quedo a su disposición y me despido con las expresiones de mi mayor consideración.'};
+    if(f.plantilla.value==='cot') Object.assign(prop,{para:'',cuerpo:'Me dirijo a usted con un cordial saludo'+(os?', y en atención a la Orden de Servicio señalada en la referencia, emitida por '+(c.cliente||'la entidad')+',':',')+' mi representada requiere con urgencia la cotización de los insumos detallados en el cuadro adjunto:\n\nSin otro particular, quedo a su disposición y me despido con las expresiones de mi mayor consideración.'});
     Object.entries(prop).forEach(([k,v])=>{ if(f[k].dataset.auto!=='0') f[k].value=v; }); }
 }
 function regLimpiar(){
@@ -2509,15 +2513,16 @@ function regPintar(){
       return `<tr><td class="l" style="white-space:nowrap">${d.fecha?fmtD(d.fecha):'—'}</td><td class="l">${d.sentido==='enviado'?'↗ Enviado':'↘ Recibido'}</td><td class="l"><b>${esc(d.numero)}</b><br><span style="color:var(--muted)">${esc(d.asunto)}</span></td><td class="l" style="white-space:nowrap">${v?'vence '+fmtDO(v):''}</td><td class="l">${d.estado==='pendiente'?'<b style="color:var(--gold)">Pendiente</b>':'Atendido'}</td><td class="l" style="white-space:nowrap">${safeUrl(d.enlace)?`<a class="lnk" href="${esc(safeUrl(d.enlace))}" target="_blank" rel="noopener">↗</a> `:''}${d.carta?`<button type="button" class="tbtn" data-dword="${d.id}">Word</button> <button type="button" class="tbtn" data-ddrv="${d.id}">Drive</button> `:''}<button type="button" class="tbtn" data-ded="${d.id}">Editar</button> <button type="button" class="del" data-ddel="${d.id}" title="Borrar">×</button></td></tr>`; }).join('')
   }</tbody></table></div></div>`).join('')||'<p class="hint">Aún no hay documentos registrados.</p>';
 }
-const REG_LIBRES=['numero','para','atencion','ref','cuerpo'];
+const REG_LIBRES=['numero','para','atencion','ref','cuerpo','items'];
 el('regForm').addEventListener('input',ev=>{ if(REG_LIBRES.includes(ev.target.name)) ev.target.dataset.auto=ev.target.value?'0':'1'; else regAjustar(); });
-el('regForm').addEventListener('change',ev=>{ if(!REG_LIBRES.includes(ev.target.name)) regAjustar(); });
+el('regForm').addEventListener('change',ev=>{ const f=el('regForm').elements;
+  if(ev.target.name==='plantilla'&&ev.target.value==='cot'&&regEdit===null&&!f.asunto.value){ const c=state.consultancies.find(x=>String(x.id)===String(f.cid.value)); f.asunto.value='Cotización'+(c?' para la elaboración del expediente técnico «'+String(c.nombre||'').replace(/[«»]/g,'')+'»':''); } if(!REG_LIBRES.includes(ev.target.name)) regAjustar(); });
 el('regForm').addEventListener('submit',ev=>{
   ev.preventDefault(); const d=regLeer(), l=regs();
   if(l.some(x=>x.id!==regEdit&&x.sentido===d.sentido&&(x.numero||'').toLowerCase()===d.numero.toLowerCase())&&!confirm('Ya hay un documento con ese número. ¿Guardar de todos modos?')) return;
   const viejo=l.find(x=>x.id===regEdit);
   d.codigo=(viejo&&viejo.tipo===d.tipo&&viejo.grupo===d.grupo)?viejo.codigo:regCodigo(d);
-  if(d.sentido==='enviado'&&d.clase==='Carta'){ const f=el('regForm').elements; const c={para:f.para.value.trim(),atencion:f.atencion.value.trim(),ref:f.ref.value.trim(),cuerpo:f.cuerpo.value.trim()};
+  if(d.sentido==='enviado'&&d.clase==='Carta'){ const f=el('regForm').elements; const c={para:f.para.value.trim(),atencion:f.atencion.value.trim(),ref:f.ref.value.trim(),cuerpo:f.cuerpo.value.trim(),plantilla:f.plantilla.value,items:f.plantilla.value==='cot'?f.items.value.replace(/\s+$/,''):''};
     if(ev.submitter&&ev.submitter.id==='regWord'||(viejo&&viejo.carta)) d.carta=c; }
   if(viejo) Object.assign(viejo,d); else l.push(Object.assign({id:Date.now()},d));
   autosave(); const nuevo=viejo||l[l.length-1]; regInicio(); if(ev.submitter&&ev.submitter.id==='regWord')cartaADrive(nuevo.id);
@@ -2529,7 +2534,7 @@ el('regOut').addEventListener('click',ev=>{
   const ed=ev.target.closest('[data-ded]'), del=ev.target.closest('[data-ddel]');
   if(ed){ const d=regs().find(x=>String(x.id)===ed.dataset.ded); if(!d) return; regEdit=d.id; const f=el('regForm').elements;
     ['sentido','clase','tipo','cid','grupo','fecha','numero','asunto','plazo','estado','enlace'].forEach(k=>{ f[k].value=d[k]==null?'':d[k]; });
-    ['para','atencion','ref','cuerpo'].forEach(k=>{ f[k].value=(d.carta||{})[k]||''; });
+    ['para','atencion','ref','cuerpo','plantilla','items'].forEach(k=>{ f[k].value=(d.carta||{})[k]||''; }); el('regItems').classList.toggle('hidden',f.plantilla.value!=='cot');
     el('regTit').textContent='Editar documento'; regAjustar(); el('regForm').scrollIntoView({block:'center'}); }
   if(del){ const d=regs().find(x=>String(x.id)===del.dataset.ddel); if(d&&confirm('¿Borrar del registro «'+d.numero+'»? El archivo de Drive no se toca.')){ state.documentos=regs().filter(x=>x!==d); autosave(); regInicio(); } }
 });
@@ -4119,7 +4124,7 @@ function cartaDocx(d){
     P([{t:'Asunto: ',b:true},{t:d.asunto||''}],{just:true})+
     (refs.length?P([{t:'Referencia: ',b:true},{t:refs.length>1?refs.map((r,i)=>(i+1)+') '+r).join('\n'):refs[0]}]):'')+E+
     P('De mi mayor consideración:')+E+
-    (c.cuerpo||'').split(/\n\s*\n/).map(t=>P(t.trim(),{just:true,after:160})).join('')+E+
+    (c.cuerpo||'').split(/\n\s*\n/).map((t,i)=>P(t.trim(),{just:true,after:160})+(i===0?cartaCuadro(c.items):'')).join('')+E+
     P('Atentamente,',{keep:true})+P('',{keep:true})+P('',{keep:true})+P('',{keep:true})+P('_____________________________',{keep:true})+P('Gerente General');
   const doc=`${XML}<w:document ${NS}><w:body>${body}<w:sectPr><w:headerReference w:type="default" r:id="rId2"/><w:footerReference w:type="default" r:id="rId3"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="2552" w:right="1418" w:bottom="1418" w:left="1418" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`;
   const styles=`${XML}<w:styles ${NS}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="es-PE"/></w:rPr></w:rPrDefault></w:docDefaults></w:styles>`;
@@ -4132,6 +4137,16 @@ function cartaDocx(d){
     {name:'word/_rels/header1.xml.rels',data:rels([['image','media/logo.png']])},
     {name:'word/media/logo.png',data:Uint8Array.from(atob(CARTA_LOGO),x=>x.charCodeAt(0))},
     {name:'word/document.xml',data:doc},{name:'word/styles.xml',data:styles},{name:'word/header1.xml',data:header},{name:'word/footer1.xml',data:footer}]);
+}
+/* cuadro pegado desde Excel (columnas separadas por tabulador) */
+function cartaCuadro(txt){
+  const filas=(txt||'').split('\n').map(l=>l.split('\t').map(x=>x.trim())).filter(f=>f.some(Boolean));
+  if(!filas.length) return '';
+  const n=Math.max(...filas.map(f=>f.length));
+  const head=/descrip/i.test(filas[0].join(' '))?filas.shift():(n===4?['Código','Descripción','Unidad','Cantidad']:null);
+  const todas=head?[head,...filas]:filas, largo=Array.from({length:n},(_,i)=>Math.min(60,Math.max(8,...todas.map(f=>(f[i]||'').length)))), suma=largo.reduce((a,b)=>a+b,0);
+  const anchos=largo.map(l=>Math.floor(9000*l/suma)), llena=f=>Array.from({length:n},(_,i)=>f[i]||'');
+  return wTable(head?llena(head):null,filas.map(llena),anchos,{sz:17,align:anchos.map((_,i)=>largo[i]>20?'':'c')})+wP('',{before:0,after:0});
 }
 function cartaNombre(d){
   const n=((d.numero||'').match(/(\d+)\s*-\s*\d{4}/)||[])[1];
