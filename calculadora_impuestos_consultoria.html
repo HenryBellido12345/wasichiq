@@ -516,7 +516,10 @@
       <label for="loginUser">Correo electrónico</label>
       <input type="email" id="loginUser" placeholder="correo@ejemplo.com" autocomplete="username">
       <label for="loginPass">Contraseña</label>
-      <input type="password" id="loginPass" placeholder="Contraseña" autocomplete="current-password">
+      <div style="display:flex;gap:8px;align-items:stretch">
+        <div style="flex:1;min-width:0"><input type="password" id="loginPass" placeholder="Contraseña" autocomplete="current-password"></div>
+        <button type="button" id="verPass" aria-controls="loginPass" aria-pressed="false" title="Mostrar u ocultar la contraseña" style="align-self:flex-start;height:40px;min-width:76px;border:1px solid #ccc;border-radius:8px;background:#fff;color:#00684F;font:600 13px inherit;cursor:pointer">Ver</button>
+      </div>
       <div class="msg" id="loginMsg"></div>
       <button class="btn-login" id="btnLogin" type="button">Ingresar</button>
       <span class="recover-link" id="showRecover">¿Olvidaste tu contraseña?</span>
@@ -1179,6 +1182,7 @@ function authInit(){
   authShow('loginPanel');
 }
 document.getElementById('btnLogin').addEventListener('click', checkLogin);
+document.getElementById('verPass').addEventListener('click',e=>{ const i=document.getElementById('loginPass'), ver=i.type==='password'; i.type=ver?'text':'password'; e.currentTarget.textContent=ver?'Ocultar':'Ver'; e.currentTarget.setAttribute('aria-pressed',ver); });
 document.getElementById('loginPass').addEventListener('keydown', e=>{ if(e.key==='Enter') checkLogin(); });
 document.getElementById('showRecover').addEventListener('click',()=>{ const p=document.getElementById('recoverPanel');
   if(p.style.display==='block'){ authShow('loginPanel'); } else { document.getElementById('recoverEmail').value=document.getElementById('loginUser').value; authShow('recoverPanel'); } });
