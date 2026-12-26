@@ -674,7 +674,7 @@
   </div>
   <div class="panel"><div class="panel-b" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
     <label for="mDias" style="font-size:13px">Revisar los últimos</label>
-    <select class="sl" id="mDias" style="width:auto"><option value="30">30 días</option><option value="90" selected>90 días</option><option value="365">12 meses</option></select>
+    <select class="sl" id="mDias" style="width:auto"><option value="30">30 días</option><option value="90" selected>90 días</option><option value="365">12 meses</option><option value="730">24 meses</option></select>
     <button class="tbtn" type="button" id="mBtn" style="background:var(--inst);border-color:var(--inst);color:#fff;font-weight:600">✉ Revisar correo</button>
     <span id="mEst" class="savestatus" role="status"></span>
   </div></div>
@@ -2363,13 +2363,25 @@ async function gmToken(){
   });
 }
 async function gmGet(path){
-  const r=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/'+path,{headers:{Authorization:'Bearer '+gmTok}});
+  let r;
+  for(let n=0;;n++){ r=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/'+path,{headers:{Authorization:'Bearer '+gmTok}});
+    if((r.status!==429&&r.status!==403)||n>=4) break; await new Promise(s=>setTimeout(s,1000*(n+1))); } /* Gmail pide ir más despacio */
   if(r.status===401){ gmTok=''; throw new Error('el permiso venció; vuelve a pulsar «Revisar correo»'); }
   if(!r.ok) throw new Error('Gmail respondió '+r.status);
   return r.json();
 }
 const gmHead=(m,n)=>((m.payload&&m.payload.headers||[]).find(x=>x.name.toLowerCase()===n)||{}).value||'';
 const gmTxt=s=>{ const t=document.createElement('textarea'); t.innerHTML=String(s||''); return t.value; };
+/* solo para mostrar: lo escrito en MAYÚSCULAS pasa a mayúscula inicial; siglas y códigos se respetan */
+const GM_ENLACE=new Set('a al ante con de del e el en la las lo los o para por que se sin su sus un una y ya'.split(' '));
+const GM_SIGLA=new Set('CUI SEDAPAR PTAP PTAR IOARR TDR OS OC RUC RNP SGD IGV UIT OXI EIRL SAC II III IV VI VII VIII IX XI XII'.split(' '));
+function gmPal(w,primera){ if(GM_SIGLA.has(w)) return w; const b=w.toLowerCase(); return (!primera&&GM_ENLACE.has(b))?b:b.charAt(0).toUpperCase()+b.slice(1); }
+function gmTit(s){
+  s=String(s||''); const may=(s.match(/\p{Lu}/gu)||[]).length, min=(s.match(/\p{Ll}/gu)||[]).length;
+  const pasar=t=>t.replace(/\p{L}+/gu,(w,i)=>w===w.toUpperCase()?gmPal(w,i===0):w);
+  if(may>min) return pasar(s);
+  return s.replace(/\p{Lu}{2,}(?:[^\p{L}]+\p{Lu}+){2,}(?!\p{Ll})/gu,t=>t.replace(/\p{L}+/gu,w=>gmPal(w,false)));
+}
 /* números de OS/contrato registrados en Gestión y Experiencia (6 cifras o más) */
 function gmNumeros(){ return [...state.consultancies.map(c=>c.contrato&&c.contrato.numero),...exp.contratos.map(c=>c.numero)]
   .flatMap(n=>String(n||'').match(/\d{6,}/g)||[]); }
@@ -2389,7 +2401,7 @@ async function gmRevisar(){
     gmCuenta=(await gmGet('profile')).emailAddress||'';
     const q=encodeURIComponent('newer_than:'+el('mDias').value+'d -in:chats -in:sent -in:drafts -category:promotions -category:social');
     let ids=[], pag='';
-    do{ const r=await gmGet('messages?maxResults=100&q='+q+(pag?'&pageToken='+pag:'')); ids=ids.concat(r.messages||[]); pag=r.nextPageToken||''; }while(pag&&ids.length<300);
+    do{ const r=await gmGet('messages?maxResults=100&q='+q+(pag?'&pageToken='+pag:'')); ids=ids.concat(r.messages||[]); pag=r.nextPageToken||''; }while(pag&&ids.length<1000);
     const cortado=!!pag, out=[];
     for(let i=0;i<ids.length;i+=10){
       const lote=await Promise.all(ids.slice(i,i+10).map(x=>gmGet('messages/'+x.id+'?format=metadata&metadataHeaders=From&metadataHeaders=Subject')));
@@ -2397,17 +2409,17 @@ async function gmRevisar(){
       mEst('Leyendo '+out.length+' de '+ids.length+'…');
     }
     gmMsgs=out.sort((a,b)=>b.fecha-a.fecha); gmPintar();
-    mEst(out.length+' correos revisados de '+gmCuenta+' · '+hhmm()+(cortado?' · solo los 300 más recientes':''));
+    mEst(out.length+' correos revisados de '+gmCuenta+' · '+hhmm()+(cortado?' · solo los 1000 más recientes':''));
   }catch(e){ mEst('No se pudo revisar: '+e.message); }
   finally{ gmBusy=false; el('mBtn').disabled=false; }
 }
 function gmFila(m,conFecha){
   const url='https://mail.google.com/mail/?authuser='+encodeURIComponent(gmCuenta)+'#all/'+m.hilo;
   return `<div style="padding:10px 0;border-bottom:1px solid var(--hair)">
-    <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b style="font-size:13.5px">${m.nuevo?'<span style="color:var(--red)" title="Sin leer">● </span>':''}${esc(m.asunto)}</b>
+    <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b style="font-size:13.5px">${m.nuevo?'<span style="color:var(--red)" title="Sin leer">● </span>':''}${esc(gmTit(m.asunto))}</b>
     <span style="font-size:12px;color:var(--muted);white-space:nowrap">${m.fecha.toLocaleDateString('es-PE',{day:'2-digit',month:'short',year:'numeric'})}</span></div>
     <div style="font-size:12px;color:var(--muted)">${esc(m.de.replace(/\s*<.*>/,'').replace(/"/g,'')||m.de)}</div>
-    <div style="font-size:12.5px;margin:3px 0">${esc(m.resumen)}</div>
+    <div style="font-size:12.5px;margin:3px 0">${esc(gmTit(m.resumen))}</div>
     <a href="${url}" target="_blank" rel="noopener" style="font-size:12.5px">Abrir en Gmail</a>
     ${conFecha&&state.consultancies.length?` · <button type="button" class="tbtn" data-mfecha="${m.id}" style="font-size:12px;padding:3px 8px">Anotar su fecha en la línea de tiempo</button><div data-mbox="${m.id}"></div>`:''}
   </div>`;
