@@ -709,13 +709,22 @@
       <label data-ver="CT">Nombre de la cotización<br><input class="txt" name="grupo" list="regGrupos" style="width:260px"></label><datalist id="regGrupos"></datalist>
       <label>Fecha<br><input class="txt" type="date" name="fecha" required></label>
       <label style="flex:1;min-width:280px">Número<br><input class="txt" name="numero" required style="width:100%"></label>
+      <label id="regMotivo">Motivo de la carta<br><select class="sl" name="plantilla">
+        <option value="">Carta simple</option>
+        <option value="plan" data-os>Presentación del plan de trabajo</option>
+        <option value="ent" data-os>Presentación de entregable</option>
+        <option value="lev" data-os>Levantamiento de observaciones</option>
+        <option value="final" data-os>Presentación final</option>
+        <option value="copias" data-os>Entrega de copias impresas</option>
+        <option value="pago" data-os>Solicitud de pago</option>
+        <option value="cot">Solicitud de cotización a proveedor</option></select></label>
+      <label id="regEntL" class="hidden">Entregable<br><select class="sl" name="ent" style="max-width:320px"></select></label>
       <label style="flex:1 1 100%">Asunto<br><input class="txt" name="asunto" required style="width:100%"></label>
       <label>Plazo para atender (días)<br><input class="txt num" type="number" min="0" name="plazo" style="width:90px"></label>
       <label>Estado<br><select class="sl" name="estado"><option value="atendido">Atendido</option><option value="pendiente">Pendiente</option></select></label>
       <label style="flex:1;min-width:240px">Enlace al archivo en Drive<br><input class="txt" name="enlace" placeholder="https://…" style="width:100%"></label>
       <div id="regCarta" style="flex:1 1 100%;display:flex;gap:10px;flex-wrap:wrap">
         <b style="flex:1 1 100%;font-size:13px">Datos de la carta en Word</b>
-        <label style="flex:1 1 100%">Plantilla<br><select class="txt" name="plantilla"><option value="">Carta simple</option><option value="cot">Solicitud de cotización a proveedor</option></select></label>
         <label style="flex:1;min-width:220px">Señores<br><input class="txt" name="para" style="width:100%"></label>
         <label style="flex:1;min-width:220px">Atención<br><input class="txt" name="atencion" style="width:100%"></label>
         <label style="flex:1 1 100%">Referencia (una por línea)<br><textarea class="txt" name="ref" rows="2" style="width:100%"></textarea></label>
@@ -2486,6 +2495,40 @@ function regSiguiente(d){
   return 'Carta N° '+String(n).padStart(4,'0')+'-'+anio+'-WAS-'+regCodigo(d);
 }
 const regLeer=()=>{ const f=el('regForm').elements; return {sentido:f.sentido.value,clase:f.clase.value,tipo:f.tipo.value,cid:f.cid.value,lid:f.lid.value,grupo:f.grupo.value.trim(),fecha:f.fecha.value,numero:f.numero.value.trim(),asunto:f.asunto.value.trim(),plazo:f.plazo.value===''?'':+f.plazo.value,estado:f.estado.value,enlace:f.enlace.value.trim()}; };
+/* motivos de carta según el proyecto; los de orden de servicio no aplican a propuestas */
+function regMotivos(d,carta){
+  const f=el('regForm').elements, os=d.tipo==='OS';
+  [...f.plantilla.options].forEach(o=>{ if(o.hasAttribute('data-os')) o.hidden=o.disabled=!os; });
+  f.plantilla.options[0].text=d.tipo==='PR'?'Presentación de propuesta':'Carta simple';
+  if(f.plantilla.selectedOptions[0].disabled) f.plantilla.value='';
+  const c=os?state.consultancies.find(x=>String(x.id)===String(f.cid.value)):null, es=(c&&c.entregables)||[], antes=f.ent.value;
+  f.ent.innerHTML=es.map((e,i)=>`<option value="${esc(e.id)}">${esc((es.length===1?'Único entregable':'Entregable '+(i+1))+(e.desc?' · '+e.desc.slice(0,60):''))}</option>`).join('')||'<option value="">Sin entregables registrados</option>';
+  if(es.some(e=>String(e.id)===antes)) f.ent.value=antes;
+  el('regMotivo').classList.toggle('hidden',!carta);
+  el('regEntL').classList.toggle('hidden',!(carta&&os&&['ent','lev','pago'].includes(f.plantilla.value)));
+}
+/* asunto, referencia y texto propuestos para una carta de orden de servicio */
+function regTexto(m,c,os){
+  const es=c.entregables||[], f=el('regForm').elements, i=Math.max(0,es.findIndex(e=>String(e.id)===f.ent.value));
+  const ent=es.length>1?'entregable N° '+(i+1):'único entregable';
+  const corto=((c.nombre||'').match(/«([^»]+)»/)||[])[1]||c.nombre||'';
+  const T={plan:['Presentación del plan de trabajo','el plan de trabajo'],
+    ent:['Presentación del '+ent,'el '+ent],
+    lev:['Levantamiento de observaciones del '+ent,'el levantamiento de las observaciones del '+ent],
+    final:['Presentación final del expediente técnico','la versión final del expediente técnico'],
+    copias:['Entrega de copias impresas del expediente técnico','las copias impresas del expediente técnico'],
+    pago:['Solicitud de pago del '+ent,'']}[m];
+  if(!T) return null;
+  /* el último oficio recibido del proyecto que corresponde se agrega a la referencia */
+  const busca=m==='lev'?/observ/i:(m==='copias'||m==='pago')?/conformidad/i:null;
+  const of=busca?regs().filter(x=>x.sentido==='recibido'&&x.tipo==='OS'&&String(x.cid)===String(c.id)&&busca.test(x.asunto||'')).sort((a,b)=>(a.fecha||'').localeCompare(b.fecha||'')).pop():null;
+  const ini='Me dirijo a usted con un cordial saludo, y a la vez hago de su conocimiento que, en cumplimiento de la orden de servicio de la referencia, ';
+  const fin='\n\nSin otro particular, quedo a su disposición y me despido con las expresiones de mi mayor consideración.';
+  return { asunto:T[0]+(corto?': '+corto:''), ref:[os?'Orden de Servicio N° '+os:'',of?of.numero:''].filter(Boolean).join('\n'),
+    cuerpo:(m==='pago'?'Me dirijo a usted con un cordial saludo y, habiendo cumplido con la prestación de la orden de servicio de la referencia, solicito el pago correspondiente al '+ent+', para lo cual adjunto el comprobante de pago respectivo.'
+      :m==='copias'?ini+'se hace entrega de '+T[1]+'.'
+      :ini+'se remite '+T[1]+', el cual puede ser visualizado a través del siguiente enlace:\n[pega aquí el enlace de Drive]')+fin };
+}
 function regAjustar(){
   const f=el('regForm').elements, d=regLeer();
   el('regForm').querySelectorAll('[data-ver]').forEach(n=>n.classList.toggle('hidden',!n.dataset.ver.includes(d.tipo)));
@@ -2493,6 +2536,7 @@ function regAjustar(){
   if(regEdit===null&&(!f.numero.value||f.numero.dataset.auto==='1')){
     const auto=d.sentido==='enviado'&&d.clase==='Carta'; f.numero.value=auto?regSiguiente(d):''; f.numero.dataset.auto=auto?'1':'0'; }
   const carta=d.sentido==='enviado'&&d.clase==='Carta';
+  regMotivos(d,carta);
   el('regItems').classList.toggle('hidden',f.plantilla.value!=='cot');
   el('regCarta').classList.toggle('hidden',!carta); el('regWord').classList.toggle('hidden',!carta);
   if(carta&&regEdit===null){ const c=d.tipo==='OS'?state.consultancies.find(x=>String(x.id)===String(d.cid)):null, os=c?regOS(c):'';
@@ -2501,6 +2545,7 @@ function regAjustar(){
     if(f.plantilla.value==='cot') Object.assign(prop,{para:'',cuerpo:'Me dirijo a usted con un cordial saludo'+(os?', y en atención a la Orden de Servicio señalada en la referencia, emitida por '+(c.cliente||'la entidad')+',':',')+' mi representada requiere con urgencia la cotización de los insumos detallados en el cuadro adjunto:\n\nSin otro particular, quedo a su disposición y me despido con las expresiones de mi mayor consideración.'});
     prop.asunto='';
     if(f.plantilla.value==='cot') prop.asunto='Cotización'+(c?' para la elaboración del expediente técnico «'+String(c.nombre||'').replace(/[«»]/g,'')+'»':'');
+    if(c) Object.assign(prop,regTexto(f.plantilla.value,c,os)||{});
     const p=d.tipo==='PR'?regProc(d):null;
     if(p&&f.plantilla.value!=='cot'){ const adj=p.checklist.filter(x=>x.listo&&x.item.trim()).map((x,i)=>(i+1)+'. '+x.item.trim());
       Object.assign(prop,{para:p.entidad,ref:p.nomenclatura,asunto:'Presentación de propuesta'+(p.objeto?': '+p.objeto:''),
@@ -2541,7 +2586,7 @@ el('regForm').addEventListener('submit',ev=>{
     if(!p.propCod){ p.propCod=propSiguiente(); licSave(); } d.grupo=propNombre(p); }
   else d.lid='';
   d.codigo=(viejo&&viejo.tipo===d.tipo&&viejo.grupo===d.grupo&&viejo.lid===d.lid)?viejo.codigo:regCodigo(d);
-  if(d.sentido==='enviado'&&d.clase==='Carta'){ const f=el('regForm').elements; const c={para:f.para.value.trim(),atencion:f.atencion.value.trim(),ref:f.ref.value.trim(),cuerpo:f.cuerpo.value.trim(),plantilla:f.plantilla.value,items:f.plantilla.value==='cot'?f.items.value.replace(/\s+$/,''):''};
+  if(d.sentido==='enviado'&&d.clase==='Carta'){ const f=el('regForm').elements; const c={para:f.para.value.trim(),atencion:f.atencion.value.trim(),ref:f.ref.value.trim(),cuerpo:f.cuerpo.value.trim(),plantilla:f.plantilla.value,ent:['ent','lev','pago'].includes(f.plantilla.value)?f.ent.value:'',items:f.plantilla.value==='cot'?f.items.value.replace(/\s+$/,''):''};
     if(ev.submitter&&ev.submitter.id==='regWord'||(viejo&&viejo.carta)) d.carta=c; }
   if(viejo) Object.assign(viejo,d); else l.push(Object.assign({id:Date.now()},d));
   autosave(); const nuevo=viejo||l[l.length-1]; regInicio(); if(ev.submitter&&ev.submitter.id==='regWord')cartaADrive(nuevo.id);
@@ -2553,7 +2598,7 @@ el('regOut').addEventListener('click',ev=>{
   const ed=ev.target.closest('[data-ded]'), del=ev.target.closest('[data-ddel]');
   if(ed){ const d=regs().find(x=>String(x.id)===ed.dataset.ded); if(!d) return; regEdit=d.id; const f=el('regForm').elements;
     ['sentido','clase','tipo','cid','lid','grupo','fecha','numero','asunto','plazo','estado','enlace'].forEach(k=>{ f[k].value=d[k]==null?'':d[k]; });
-    ['para','atencion','ref','cuerpo','plantilla','items'].forEach(k=>{ f[k].value=(d.carta||{})[k]||''; }); el('regItems').classList.toggle('hidden',f.plantilla.value!=='cot');
+    regMotivos(d,true); ['para','atencion','ref','cuerpo','plantilla','ent','items'].forEach(k=>{ f[k].value=(d.carta||{})[k]||''; }); el('regItems').classList.toggle('hidden',f.plantilla.value!=='cot');
     el('regTit').textContent='Editar documento'; regAjustar(); el('regForm').scrollIntoView({block:'center'}); }
   if(del){ const d=regs().find(x=>String(x.id)===del.dataset.ddel); if(d&&confirm('¿Borrar del registro «'+d.numero+'»? El archivo de Drive no se toca.')){ state.documentos=regs().filter(x=>x!==d); autosave(); regInicio(); } }
 });
