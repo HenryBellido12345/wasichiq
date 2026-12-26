@@ -1400,7 +1400,7 @@ function lineaT(c){
   const entreg=levTodo?levR:entR, tomo=(a,b)=>a&&b&&b>=a?daysB(a,b):null;
   const nF=ents.filter(e=>e.facturado).length, nC=ents.filter(e=>e.cobrado).length, todo=n=>!!ents.length&&n===ents.length;
   P.push({t:'Revisión',ok:!!conf||!!obs.length,real:obsR,prog:revP,sinP:'10 días',hecho:'sin observaciones',ent:true,tomo:tomo(entR,obsR)});
-  if(obs.length) P.push({t:'Levantamiento',ok:levTodo,real:levTodo?levR:null,prog:obsR?addDays(obsR,7):null,sinP:'7 días'});
+  if(obs.length) P.push({t:'Levantamiento',ok:levTodo,real:levTodo?levR:null,prog:max(levs.map(levVence).filter(Boolean)),sinP:'según la entidad'});
   P.push({t:'Conformidad',ok:!!conf,real:confR,prog:confP,sinP:'7 días hábiles',ent:true,tomo:tomo(entreg,confR)},
     {t:'Factura',ok:todo(nF),real:todo(nF)?max(ents.map(e=>parseD(e.fechaFactura)).filter(Boolean)):null,prog:null,sinP:'tras la conformidad',hecho:'emitida'},
     {t:'Pago',ok:todo(nC),real:todo(nC)?max(ents.map(e=>parseD(e.fechaCobro)).filter(Boolean)):null,prog:pagoB?habiles(pagoB,10):null,sinP:'10 días hábiles',hecho:'cobrado'});
@@ -1415,6 +1415,9 @@ function lineaT(c){
     return li(est,p.ok?'✓':i+1,'',v+nota,k); }).join('');
   return `<div class="tlw"><div class="tl-f"><span class="tl-n">Programado</span><ol class="tl">${prog}</ol></div><div class="tl-f"><span class="tl-n">Real</span><ol class="tl tl-r">${real}</ol></div></div><div class="sub" style="font-size:11.5px">Haz clic en un círculo para anotar o corregir su fecha.</div><div class="tl-ed"></div>`;
 }
+/* plazo para levantar una observación: el que dé la entidad; si no se anotó, 7 días */
+function levPlazo(o){ return (o.levDias!==''&&o.levDias!=null&&+o.levDias>0)?+o.levDias:7; }
+function levVence(o){ const a=parseD(o.levInicio)||parseD(o.obsInicio); return a?addDays(a,levPlazo(o)):null; }
 /* con un solo entregable, el inicio y el plazo son los del contrato: se llenan una sola vez */
 function uniPlazo(){ state.consultancies.forEach(c=>{ const ct=c.contrato, l=c.entregables||[]; if(!ct||l.length!==1) return; const e=l[0];
   if(!ct.inicio&&e.fechaInicio) ct.inicio=e.fechaInicio; if(!ct.dias&&e.diasEntrega) ct.dias=+e.diasEntrega;
@@ -1426,7 +1429,7 @@ function tlCampos(c,k){
   if(k==='os') return [F('Fecha de OS / contrato','ct.fechaOS',ct.fechaOS)];
   if(k==='ini'||k==='plazo') return [F('Inicio del servicio','ct.inicio',ct.inicio),F('Plazo (días)','ct.dias',ct.dias,'number')];
   if(k.startsWith('ent:')){ const i=+k.slice(4); return l[i]?[F('Entrega presentada'+n(i),'e.'+i+'.fechaEnt',l[i].fechaEnt)]:[]; }
-  if(k==='rev') return l.flatMap((e,i)=>{ const o=(e.observaciones||[]).slice(-1)[0]||{}; return [F('Observaciones recibidas'+n(i),'o.'+i+'.obsInicio',o.obsInicio),F('Observaciones levantadas'+n(i),'o.'+i+'.levReal',o.levReal)]; });
+  if(k==='rev') return l.flatMap((e,i)=>{ const o=(e.observaciones||[]).slice(-1)[0]||{}; return [F('Observaciones recibidas'+n(i),'o.'+i+'.obsInicio',o.obsInicio),F('Plazo para levantar (días)','o.'+i+'.levDias',o.levDias||7,'number'),F('Observaciones levantadas'+n(i),'o.'+i+'.levReal',o.levReal)]; });
   const campo={conf:['Conformidad','conformidad'],fac:['Factura emitida','fechaFactura'],pag:['Pago recibido','fechaCobro']}[k];
   return campo?l.map((e,i)=>F(campo[0]+n(i),'e.'+i+'.'+campo[1],e[campo[1]])):[];
 }
@@ -1581,7 +1584,7 @@ function plResumen(c,ct,ini,dias,fin,total,cobrado){
   return `<div style="display:flex;gap:8px;flex-wrap:wrap">${
     cel('Plazo',dias!=null?dias+' días':'—',ini&&fin?fmtDO(ini)+' → '+fmtDO(fin):'falta el inicio del servicio',ini?'':'var(--gold)')+
     cel('Entrega',todos('fechaEnt')?fmtDO(ult('fechaEnt')):'Pendiente',atraso?atraso+' días de atraso':!ini?'sin plazo para comparar':todos('fechaEnt')?'a tiempo':'en curso',atraso?'var(--red)':'')+
-    cel('Observaciones',obs.length||'Ninguna',obs.length?(lev===obs.length?'levantadas':(obs.length-lev)+' sin levantar')+(demora?' en '+demora+' días (plazo 7)':''):'',obs.length&&(lev<obs.length||demora>7)?'var(--red)':'var(--green)')+
+    cel('Observaciones',obs.length||'Ninguna',obs.length?(lev===obs.length?'levantadas':(obs.length-lev)+' sin levantar')+(demora?' en '+demora+' días (plazo '+Math.max(...obs.map(levPlazo))+')':''):'',obs.length&&(lev<obs.length||obs.some(o=>{ const v=levVence(o), r=parseD(o.levReal); return v&&r&&r>v; }))?'var(--red)':'var(--green)')+
     cel('Conformidad',todos('conformidad')?fmtDO(ult('conformidad')):'Pendiente',todos('conformidad')?'otorgada':'',todos('conformidad')?'var(--green)':'')+
     cel('Cobro',total&&cobrado>=total-0.5?'Cobrado':'Pendiente',f.format(total&&cobrado>=total-0.5?cobrado:total-cobrado),total&&cobrado>=total-0.5?'var(--green)':'var(--gold)')
   }</div>`;
