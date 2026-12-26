@@ -710,7 +710,7 @@
       <label>Fecha<br><input class="txt" type="date" name="fecha" required></label>
       <label style="flex:1;min-width:280px">Número<br><input class="txt" name="numero" required style="width:100%"></label>
       <label id="regMotivo">Motivo de la carta<br><select class="sl" name="plantilla">
-        <option value="">Carta simple</option>
+        <option value="">Otro asunto (lo escribo yo)</option>
         <option value="plan" data-os>Presentación del plan de trabajo</option>
         <option value="ent" data-os>Presentación de entregable</option>
         <option value="lev" data-os>Levantamiento de observaciones</option>
@@ -718,6 +718,7 @@
         <option value="copias" data-os>Entrega de copias impresas</option>
         <option value="pago" data-os>Solicitud de pago</option>
         <option value="cot">Solicitud de cotización a proveedor</option></select></label>
+      <span id="regMios" style="display:flex;gap:8px"><button class="tbtn" type="button" id="regMioNuevo">+ Guardar como motivo nuevo</button><button class="tbtn hidden" type="button" id="regMioBorrar">Quitar este motivo</button></span>
       <label id="regEntL" class="hidden">Entregable<br><select class="sl" name="ent" style="max-width:320px"></select></label>
       <label style="flex:1 1 100%">Asunto<br><input class="txt" name="asunto" required style="width:100%"></label>
       <label>Plazo para atender (días)<br><input class="txt num" type="number" min="0" name="plazo" style="width:90px"></label>
@@ -2499,7 +2500,14 @@ const regLeer=()=>{ const f=el('regForm').elements; return {sentido:f.sentido.va
 function regMotivos(d,carta){
   const f=el('regForm').elements, os=d.tipo==='OS';
   [...f.plantilla.options].forEach(o=>{ if(o.hasAttribute('data-os')) o.hidden=o.disabled=!os; });
-  f.plantilla.options[0].text=d.tipo==='PR'?'Presentación de propuesta':'Carta simple';
+  f.plantilla.options[0].text=d.tipo==='PR'?'Presentación de propuesta':'Otro asunto (lo escribo yo)';
+  /* motivos creados por el usuario */
+  const elegido=f.plantilla.value;
+  f.plantilla.querySelectorAll('[data-mio]').forEach(o=>o.remove());
+  regMiosL().forEach(m=>{ const o=new Option(m.nombre,'m:'+m.id); o.setAttribute('data-mio',''); f.plantilla.add(o); });
+  f.plantilla.value=elegido; if(f.plantilla.selectedIndex<0) f.plantilla.value='';
+  el('regMios').classList.toggle('hidden',!carta);
+  el('regMioBorrar').classList.toggle('hidden',!f.plantilla.value.startsWith('m:'));
   if(f.plantilla.selectedOptions[0].disabled) f.plantilla.value='';
   const c=os?state.consultancies.find(x=>String(x.id)===String(f.cid.value)):null, es=(c&&c.entregables)||[], antes=f.ent.value;
   f.ent.innerHTML=es.map((e,i)=>`<option value="${esc(e.id)}">${esc((es.length===1?'Único entregable':'Entregable '+(i+1))+(e.desc?' · '+e.desc.slice(0,60):''))}</option>`).join('')||'<option value="">Sin entregables registrados</option>';
@@ -2507,6 +2515,24 @@ function regMotivos(d,carta){
   el('regMotivo').classList.toggle('hidden',!carta);
   el('regEntL').classList.toggle('hidden',!(carta&&os&&['ent','lev','pago'].includes(f.plantilla.value)));
 }
+const regMiosL=()=>state.motivos||(state.motivos=[]);
+/* el nombre del proyecto se guarda como {proyecto} para que el motivo sirva en cualquier orden */
+function regCorto(){ const f=el('regForm').elements, c=f.tipo.value==='OS'?state.consultancies.find(x=>String(x.id)===String(f.cid.value)):null; return c?(((c.nombre||'').match(/«([^»]+)»/)||[])[1]||c.nombre||''):''; }
+el('regMioNuevo').addEventListener('click',()=>{
+  const f=el('regForm').elements, asunto=f.asunto.value.trim();
+  if(!asunto){ alert('Primero escribe el asunto y el texto de la carta; luego guárdalos como motivo.'); f.asunto.focus(); return; }
+  const corto=regCorto(), marca=t=>corto?t.split(corto).join('{proyecto}'):t;
+  const nombre=(prompt('¿Con qué nombre quieres ver este motivo en la lista?',asunto.split(':')[0])||'').trim(); if(!nombre) return;
+  const l=regMiosL(), ya=l.find(m=>m.nombre.toLowerCase()===nombre.toLowerCase());
+  if(ya&&!confirm('Ya existe «'+ya.nombre+'». ¿Reemplazarlo?')) return;
+  const m=ya||{id:String(Date.now())}; Object.assign(m,{nombre,asunto:marca(asunto),cuerpo:marca(f.cuerpo.value.trim())}); if(!ya) l.push(m);
+  autosave(); regAjustar(); f.plantilla.value='m:'+m.id; el('regMioBorrar').classList.remove('hidden');
+});
+el('regMioBorrar').addEventListener('click',()=>{
+  const f=el('regForm').elements, m=regMiosL().find(x=>'m:'+x.id===f.plantilla.value);
+  if(!m||!confirm('¿Quitar el motivo «'+m.nombre+'» de la lista? Las cartas ya hechas no cambian.')) return;
+  state.motivos=regMiosL().filter(x=>x!==m); f.plantilla.value=''; autosave(); regAjustar();
+});
 /* asunto, referencia y texto propuestos para una carta de orden de servicio */
 function regTexto(m,c,os){
   const es=c.entregables||[], f=el('regForm').elements, i=Math.max(0,es.findIndex(e=>String(e.id)===f.ent.value));
@@ -2546,6 +2572,8 @@ function regAjustar(){
     prop.asunto='';
     if(f.plantilla.value==='cot') prop.asunto='Cotización'+(c?' para la elaboración del expediente técnico «'+String(c.nombre||'').replace(/[«»]/g,'')+'»':'');
     if(c) Object.assign(prop,regTexto(f.plantilla.value,c,os)||{});
+    const mio=regMiosL().find(x=>'m:'+x.id===f.plantilla.value);
+    if(mio){ const pon=t=>String(t||'').split('{proyecto}').join(regCorto()); prop.asunto=pon(mio.asunto); if(mio.cuerpo) prop.cuerpo=pon(mio.cuerpo); }
     const p=d.tipo==='PR'?regProc(d):null;
     if(p&&f.plantilla.value!=='cot'){ const adj=p.checklist.filter(x=>x.listo&&x.item.trim()).map((x,i)=>(i+1)+'. '+x.item.trim());
       Object.assign(prop,{para:p.entidad,ref:p.nomenclatura,asunto:'Presentación de propuesta'+(p.objeto?': '+p.objeto:''),
