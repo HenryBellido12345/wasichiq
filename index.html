@@ -640,6 +640,12 @@
       <span class="mstats"><span class="mstat"><span>Socios posibles</span><b id="h_ms">0</b></span><span class="mstat"><span>Competidores</span><b id="h_mc">0</b></span><span class="mstat"><span>Procesos registrados</span><b id="h_mh">0</b></span></span>
       <span class="mgo" style="background:var(--purple)">Entrar</span>
     </button>
+    <button type="button" class="modcard" data-go="correo" style="border-top-color:var(--inst)">
+      <span class="eyebrow">Módulo 6</span>
+      <span class="mt">Correo</span>
+      <span class="md">Revisa las novedades del correo de la empresa: invitaciones a cotizar y avisos de las órdenes de servicio.</span>
+      <span class="mgo" style="background:var(--inst)">Entrar</span>
+    </button>
   </div>
   <div class="panel"><div class="panel-h">Próximos vencimientos · 14 días</div><div class="panel-b" id="homeVenc"></div></div>
   <div class="flow" aria-label="Cómo se conectan los módulos">
@@ -654,6 +660,25 @@
     <span class="fb" style="border-left:4px solid var(--slate)">① Documentos Empresariales</span><span>completa la lista de documentos y los anexos en Word de</span><span aria-hidden="true">→</span>
     <span class="fb" style="border-left:4px solid var(--inst)">③ Licitaciones</span>
   </div>
+</div>
+
+<!-- ===== Correo ===== -->
+<div class="wrap hidden" id="modMail">
+  <div class="modhead">
+    <div class="htitle">
+      <div class="eyebrow">Módulo 6</div>
+      <h1>Correo</h1>
+      <p class="sub">Solo lectura: la app no envía, no borra ni marca correos, y no los guarda.</p>
+    </div>
+    <div class="toolbar"><button class="tbtn" type="button" data-go="inicio">← Módulos</button></div>
+  </div>
+  <div class="panel"><div class="panel-b" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+    <label for="mDias" style="font-size:13px">Revisar los últimos</label>
+    <select class="sl" id="mDias" style="width:auto"><option value="30">30 días</option><option value="90" selected>90 días</option><option value="365">12 meses</option></select>
+    <button class="tbtn" type="button" id="mBtn" style="background:var(--inst);border-color:var(--inst);color:#fff;font-weight:600">✉ Revisar correo</button>
+    <span id="mEst" class="savestatus" role="status"></span>
+  </div></div>
+  <div id="mOut"></div>
 </div>
 
 <!-- ===== Tablero gerencial ===== -->
@@ -2295,7 +2320,7 @@ el('btnPdf').addEventListener('click',exportPDF);
    Navegación entre módulos y módulo ② Experiencia
    Datos propios en Supabase (tabla wasichiq_experiencia), separados de Gestión.
    ===================================================================== */
-const MODS={inicio:'modHome',tablero:'modDash',licitaciones:'modLic',experiencia:'modExp',gestion:'modGestion',socios:'modMkt',empresa:'modEmp'};
+const MODS={inicio:'modHome',tablero:'modDash',licitaciones:'modLic',experiencia:'modExp',gestion:'modGestion',socios:'modMkt',empresa:'modEmp',correo:'modMail'};
 function goMod(m){
   if(!MODS[m]) m='inicio';
   Object.entries(MODS).forEach(([k,id])=>{ const n=el(id); if(n) n.classList.toggle('hidden',k!==m); });
@@ -2312,6 +2337,115 @@ window.addEventListener('hashchange',()=>{ const m=(location.hash||'').replace('
 document.addEventListener('click',e=>{
   const g=e.target.closest('[data-go]'); if(g){ e.preventDefault(); location.hash=g.dataset.go; return; }
   const lo=e.target.closest('[data-logout]'); if(lo){ if(confirm('¿Cerrar la sesión en este equipo?')) authLogout(); }
+});
+
+/* =====================================================================
+   Módulo ⑥ Correo: lee Gmail desde el navegador (permiso de solo lectura).
+   El permiso vive en memoria; nada del correo se guarda.
+   ===================================================================== */
+const GM_ID='655453379011-4jdvsvk2ahr0epunfodvemi7kieneijs.apps.googleusercontent.com';
+const GM_SCOPE='https://www.googleapis.com/auth/gmail.readonly';
+let gmTok='', gmExp=0, gmCli=null, gmMsgs=null, gmCuenta='', gmBusy=false;
+const mEst=t=>{ el('mEst').textContent=t; };
+function gmScript(){ return new Promise((ok,ko)=>{ if(window.google&&google.accounts) return ok();
+  const s=document.createElement('script'); s.src='https://accounts.google.com/gsi/client'; s.onload=()=>ok(); s.onerror=()=>{ s.remove(); ko(new Error('no se pudo cargar el acceso de Google (¿hay internet?)')); }; document.head.appendChild(s); }); }
+/* se precarga al entrar al módulo para que la ventana de Google no la bloquee el navegador */
+window.addEventListener('hashchange',()=>{ if(location.hash==='#correo') gmScript().catch(()=>{}); });
+if(location.hash==='#correo') gmScript().catch(()=>{});
+async function gmToken(){
+  if(gmTok&&Date.now()<gmExp) return gmTok;
+  await gmScript();
+  return new Promise((ok,ko)=>{
+    gmCli=google.accounts.oauth2.initTokenClient({client_id:GM_ID,scope:GM_SCOPE,
+      callback:r=>{ if(r.error) return ko(new Error(r.error)); if(!google.accounts.oauth2.hasGrantedAllScopes(r,GM_SCOPE)) return ko(new Error('falta marcar el permiso para ver el correo')); gmTok=r.access_token; gmExp=Date.now()+(+r.expires_in-60)*1000; ok(gmTok); },
+      error_callback:e=>ko(new Error(e.type==='popup_failed_to_open'?'el navegador bloqueó la ventana de Google; permítela y vuelve a pulsar':e.type==='popup_closed'?'se cerró la ventana de Google':e.type))});
+    gmCli.requestAccessToken();
+  });
+}
+async function gmGet(path){
+  const r=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/'+path,{headers:{Authorization:'Bearer '+gmTok}});
+  if(r.status===401){ gmTok=''; throw new Error('el permiso venció; vuelve a pulsar «Revisar correo»'); }
+  if(!r.ok) throw new Error('Gmail respondió '+r.status);
+  return r.json();
+}
+const gmHead=(m,n)=>((m.payload&&m.payload.headers||[]).find(x=>x.name.toLowerCase()===n)||{}).value||'';
+const gmTxt=s=>{ const t=document.createElement('textarea'); t.innerHTML=String(s||''); return t.value; };
+/* números de OS/contrato registrados en Gestión y Experiencia (6 cifras o más) */
+function gmNumeros(){ return [...state.consultancies.map(c=>c.contrato&&c.contrato.numero),...exp.contratos.map(c=>c.numero)]
+  .flatMap(n=>String(n||'').match(/\d{6,}/g)||[]); }
+function gmClase(m,nums){
+  const t=nrm(m.asunto+' '+m.resumen+' '+m.de);
+  if(nums.some(n=>t.includes(n))) return 'os';
+  if(/no-?reply@.*google|accounts\.google|googlecloud/.test(nrm(m.de))) return 'otros';
+  if(/orden(es)? de (servicio|compra)|\bo\/s\b/.test(t) || (/sedapar/.test(t)&&/notific|observac|subsan|conformidad|entregable|pago|penalidad|plazo/.test(t))) return 'os';
+  if(/cotiza|invitacion a|terminos de referencia|indagacion de mercado|estudio de mercado|\btdr\b/.test(t)) return 'cot';
+  return 'otros';
+}
+async function gmRevisar(){
+  if(gmBusy) return; gmBusy=true; el('mBtn').disabled=true;
+  try{
+    mEst('Esperando el permiso de Google…'); await gmToken();
+    mEst('Buscando correos…');
+    gmCuenta=(await gmGet('profile')).emailAddress||'';
+    const q=encodeURIComponent('newer_than:'+el('mDias').value+'d -in:chats -in:sent -in:drafts -category:promotions -category:social');
+    let ids=[], pag='';
+    do{ const r=await gmGet('messages?maxResults=100&q='+q+(pag?'&pageToken='+pag:'')); ids=ids.concat(r.messages||[]); pag=r.nextPageToken||''; }while(pag&&ids.length<300);
+    const cortado=!!pag, out=[];
+    for(let i=0;i<ids.length;i+=10){
+      const lote=await Promise.all(ids.slice(i,i+10).map(x=>gmGet('messages/'+x.id+'?format=metadata&metadataHeaders=From&metadataHeaders=Subject')));
+      lote.forEach(m=>out.push({id:m.id,hilo:m.threadId,fecha:new Date(+m.internalDate),de:gmHead(m,'from'),asunto:gmHead(m,'subject')||'(sin asunto)',resumen:gmTxt(m.snippet),nuevo:(m.labelIds||[]).includes('UNREAD')}));
+      mEst('Leyendo '+out.length+' de '+ids.length+'…');
+    }
+    gmMsgs=out.sort((a,b)=>b.fecha-a.fecha); gmPintar();
+    mEst(out.length+' correos revisados de '+gmCuenta+' · '+hhmm()+(cortado?' · solo los 300 más recientes':''));
+  }catch(e){ mEst('No se pudo revisar: '+e.message); }
+  finally{ gmBusy=false; el('mBtn').disabled=false; }
+}
+function gmFila(m,conFecha){
+  const url='https://mail.google.com/mail/?authuser='+encodeURIComponent(gmCuenta)+'#all/'+m.hilo;
+  return `<div style="padding:10px 0;border-bottom:1px solid var(--hair)">
+    <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b style="font-size:13.5px">${m.nuevo?'<span style="color:var(--red)" title="Sin leer">● </span>':''}${esc(m.asunto)}</b>
+    <span style="font-size:12px;color:var(--muted);white-space:nowrap">${m.fecha.toLocaleDateString('es-PE',{day:'2-digit',month:'short',year:'numeric'})}</span></div>
+    <div style="font-size:12px;color:var(--muted)">${esc(m.de.replace(/\s*<.*>/,'').replace(/"/g,'')||m.de)}</div>
+    <div style="font-size:12.5px;margin:3px 0">${esc(m.resumen)}</div>
+    <a href="${url}" target="_blank" rel="noopener" style="font-size:12.5px">Abrir en Gmail</a>
+    ${conFecha&&state.consultancies.length?` · <button type="button" class="tbtn" data-mfecha="${m.id}" style="font-size:12px;padding:3px 8px">Anotar su fecha en la línea de tiempo</button><div data-mbox="${m.id}"></div>`:''}
+  </div>`;
+}
+function gmPintar(){
+  const nums=gmNumeros(), g={os:[],cot:[],otros:[]}; gmMsgs.forEach(m=>g[gmClase(m,nums)].push(m));
+  const bloque=(t,l,f,vacio)=>`<div class="panel"><div class="panel-h">${t} · ${l.length}</div><div class="panel-b">${l.length?l.map(m=>gmFila(m,f)).join(''):'<div class="xempty">'+vacio+'</div>'}</div></div>`;
+  el('mOut').innerHTML=bloque('De tus órdenes',g.os,true,'Sin avisos de órdenes en este periodo.')
+    +bloque('Invitaciones a cotizar',g.cot,false,'Sin invitaciones en este periodo.')
+    +`<details class="panel"><summary class="panel-h" style="cursor:pointer">Otros correos · ${g.otros.length}</summary><div class="panel-b">${g.otros.map(m=>gmFila(m,false)).join('')}</div></details>`;
+}
+/* anota la fecha de un correo en la consultoría, siempre con confirmación */
+function gmForm(id){
+  const box=el('mOut').querySelector('[data-mbox="'+id+'"]'); if(box.innerHTML){ box.innerHTML=''; return; }
+  box.innerHTML=`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+    <select class="sl" data-mc style="width:auto;max-width:100%">${state.consultancies.map((c,i)=>`<option value="${i}">${esc(c.nombre||'Consultoría '+(i+1))}</option>`).join('')}</select>
+    <select class="sl" data-mt style="width:auto"><option value="ini">Inicio del servicio (notificación)</option><option value="ent">Entrega presentada</option><option value="obs">Observaciones recibidas</option><option value="conf">Conformidad</option></select>
+    <button type="button" class="tbtn" data-mok="${id}">Guardar</button></div>`;
+}
+function gmAnotar(id,box){
+  const m=gmMsgs.find(x=>x.id===id), c=state.consultancies[+box.querySelector('[data-mc]').value], t=box.querySelector('[data-mt]').value;
+  const d=m.fecha, iso=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  const txt={ini:'Inicio del servicio',ent:'Entrega presentada',obs:'Observaciones recibidas',conf:'Conformidad'}[t];
+  let en=null;
+  if(t!=='ini'){ const l=c.entregables||[]; if(!l.length) return alert('Esa consultoría no tiene entregables.');
+    let i=0; if(l.length>1){ const r=prompt('¿Qué entregable? (1 a '+l.length+')','1'); if(r===null) return; i=+r-1; } en=l[i]; if(!en) return alert('Ese entregable no existe.'); }
+  c.contrato=c.contrato||{}; migFechas();
+  const antes=t==='ini'?c.contrato.inicio:t==='ent'?en.fechaEnt:t==='conf'?en.conformidad:'';
+  if(!confirm(txt+' = '+d.toLocaleDateString('es-PE')+' en «'+(c.nombre||'consultoría')+'».'+(antes?'\nReemplaza la fecha actual: '+antes+'.':'')+'\n¿Guardar?')) return;
+  if(t==='ini') c.contrato.inicio=iso; else if(t==='ent') en.fechaEnt=iso; else if(t==='conf') en.conformidad=iso;
+  else { en.observaciones=en.observaciones||[]; en.observaciones.push({id:nid(),desc:m.asunto,obsInicio:iso,obsFin:'',obsEnlace:'',levInicio:'',levDias:'',levReal:'',levEnlace:''}); }
+  renderC(); renderPlazos(); paint(); autosave();
+  box.innerHTML='<div style="font-size:12.5px;color:var(--green);margin-top:6px">✓ Anotado. Revísalo en Gestión → Consultorías.</div>';
+}
+el('mBtn').addEventListener('click',gmRevisar);
+el('mOut').addEventListener('click',ev=>{
+  const a=ev.target.closest('[data-mfecha]'); if(a) return gmForm(a.dataset.mfecha);
+  const b=ev.target.closest('[data-mok]'); if(b) gmAnotar(b.dataset.mok,b.parentNode.parentNode);
 });
 
 /* ---------- Datos ---------- */
