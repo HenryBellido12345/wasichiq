@@ -705,7 +705,8 @@
       <label>Documento<br><select class="sl" name="clase"><option>Carta</option><option>Oficio</option><option>Informe</option><option>Otro</option></select></label>
       <label>Pertenece a<br><select class="sl" name="tipo"><option value="OS">Orden de servicio</option><option value="PR">Propuesta</option><option value="CT">Cotización</option><option value="GE">General</option></select></label>
       <label data-ver="OS">Orden<br><select class="sl" name="cid" style="max-width:280px"></select></label>
-      <label data-ver="PR CT">Nombre de la propuesta o cotización<br><input class="txt" name="grupo" list="regGrupos" style="width:260px"></label><datalist id="regGrupos"></datalist>
+      <label data-ver="PR">Convocatoria<br><select class="sl" name="lid" style="max-width:320px"></select></label>
+      <label data-ver="CT">Nombre de la cotización<br><input class="txt" name="grupo" list="regGrupos" style="width:260px"></label><datalist id="regGrupos"></datalist>
       <label>Fecha<br><input class="txt" type="date" name="fecha" required></label>
       <label style="flex:1;min-width:280px">Número<br><input class="txt" name="numero" required style="width:100%"></label>
       <label style="flex:1 1 100%">Asunto<br><input class="txt" name="asunto" required style="width:100%"></label>
@@ -2458,15 +2459,22 @@ el('btnPdf').addEventListener('click',exportPDF);
 let regEdit=null;
 const regs=()=>state.documentos||(state.documentos=[]);
 const regOS=c=>(String((c&&c.contrato&&c.contrato.numero)||'').match(/\d{10}/)||[''])[0];
+const regProc=d=>lic.procesos.find(x=>x.id===d.lid);
+const propNombre=p=>p.nomenclatura||p.objeto||'convocatoria sin nombre';
+function propSiguiente(){
+  const usados=[...lic.procesos.map(p=>p.propCod),...regs().filter(x=>x.tipo==='PR').map(x=>x.codigo)].map(c=>+String(c||'').slice(2)||0);
+  return 'PR'+String(Math.max(0,...usados)+1).padStart(3,'0');
+}
 function regGrupo(d){
+  if(d.tipo==='PR'){ const p=regProc(d); return 'Propuesta '+(d.codigo||(p&&p.propCod)||'')+' · '+(p?propNombre(p):d.grupo||'sin nombre'); }
   if(d.tipo==='OS'){ const c=state.consultancies.find(x=>String(x.id)===String(d.cid)); const n=c?(((c.nombre||'').match(/«([^»]+)»/)||[])[1]||c.nombre):''; return c?'OS '+(regOS(c)||'')+' · '+n:'Orden de servicio'; }
-  if(d.tipo==='PR') return 'Propuesta · '+(d.grupo||'sin nombre');
   if(d.tipo==='CT') return 'Cotización · '+(d.grupo||'sin nombre');
   return 'General';
 }
 function regCodigo(d){
   if(d.tipo==='OS'){ const c=state.consultancies.find(x=>String(x.id)===String(d.cid)); return 'OS'+regOS(c); }
   if(d.tipo==='GE') return 'GE';
+  if(d.tipo==='PR'){ const p=regProc(d); if(p) return p.propCod||propSiguiente(); }
   const mismos=regs().filter(x=>x.tipo===d.tipo&&x.codigo), ya=mismos.find(x=>(x.grupo||'').toLowerCase()===(d.grupo||'').toLowerCase());
   if(ya) return ya.codigo;
   return d.tipo+String(Math.max(0,...mismos.map(x=>+x.codigo.slice(2)||0))+1).padStart(3,'0');
@@ -2477,7 +2485,7 @@ function regSiguiente(d){
     .map(x=>+((x.numero||'').match(/(\d+)\s*-\s*\d{4}/)||[])[1]||0))+1;
   return 'Carta N° '+String(n).padStart(4,'0')+'-'+anio+'-WAS-'+regCodigo(d);
 }
-const regLeer=()=>{ const f=el('regForm').elements; return {sentido:f.sentido.value,clase:f.clase.value,tipo:f.tipo.value,cid:f.cid.value,grupo:f.grupo.value.trim(),fecha:f.fecha.value,numero:f.numero.value.trim(),asunto:f.asunto.value.trim(),plazo:f.plazo.value===''?'':+f.plazo.value,estado:f.estado.value,enlace:f.enlace.value.trim()}; };
+const regLeer=()=>{ const f=el('regForm').elements; return {sentido:f.sentido.value,clase:f.clase.value,tipo:f.tipo.value,cid:f.cid.value,lid:f.lid.value,grupo:f.grupo.value.trim(),fecha:f.fecha.value,numero:f.numero.value.trim(),asunto:f.asunto.value.trim(),plazo:f.plazo.value===''?'':+f.plazo.value,estado:f.estado.value,enlace:f.enlace.value.trim()}; };
 function regAjustar(){
   const f=el('regForm').elements, d=regLeer();
   el('regForm').querySelectorAll('[data-ver]').forEach(n=>n.classList.toggle('hidden',!n.dataset.ver.includes(d.tipo)));
@@ -2491,13 +2499,21 @@ function regAjustar(){
     const prop={para:c?(c.cliente||''):'',ref:os?'Orden de Servicio N° '+os:'',
       cuerpo:'Me dirijo a usted con un cordial saludo, y a la vez hago de su conocimiento que'+(os?', en cumplimiento de la orden de servicio de la referencia,':'')+' se remite lo indicado en el asunto.\n\nSin otro particular, quedo a su disposición y me despido con las expresiones de mi mayor consideración.'};
     if(f.plantilla.value==='cot') Object.assign(prop,{para:'',cuerpo:'Me dirijo a usted con un cordial saludo'+(os?', y en atención a la Orden de Servicio señalada en la referencia, emitida por '+(c.cliente||'la entidad')+',':',')+' mi representada requiere con urgencia la cotización de los insumos detallados en el cuadro adjunto:\n\nSin otro particular, quedo a su disposición y me despido con las expresiones de mi mayor consideración.'});
+    prop.asunto='';
+    if(f.plantilla.value==='cot') prop.asunto='Cotización'+(c?' para la elaboración del expediente técnico «'+String(c.nombre||'').replace(/[«»]/g,'')+'»':'');
+    const p=d.tipo==='PR'?regProc(d):null;
+    if(p&&f.plantilla.value!=='cot'){ const adj=p.checklist.filter(x=>x.listo&&x.item.trim()).map((x,i)=>(i+1)+'. '+x.item.trim());
+      Object.assign(prop,{para:p.entidad,ref:p.nomenclatura,asunto:'Presentación de propuesta'+(p.objeto?': '+p.objeto:''),
+        cuerpo:'Me dirijo a usted con un cordial saludo y, en atención a la convocatoria de la referencia, mi representada presenta su propuesta, que comprende los siguientes documentos:\n\n'+(adj.length?adj.join('\n'):'1. ')+'\n\nSin otro particular, quedo a su disposición y me despido con las expresiones de mi mayor consideración.'}); }
     Object.entries(prop).forEach(([k,v])=>{ if(f[k].dataset.auto!=='0') f[k].value=v; }); }
 }
 function regLimpiar(){
-  regEdit=null; const fm=el('regForm'); fm.reset(); ['numero','para','ref','cuerpo'].forEach(k=>fm.elements[k].dataset.auto='1'); fm.elements.fecha.value=todayISO(); el('regTit').textContent='Nuevo documento'; regAjustar();
+  regEdit=null; const fm=el('regForm'); fm.reset(); REG_LIBRES.forEach(k=>fm.elements[k].dataset.auto='1'); fm.elements.fecha.value=todayISO(); el('regTit').textContent='Nuevo documento'; regAjustar();
 }
 function regInicio(){
   el('regForm').elements.cid.innerHTML=state.consultancies.map(c=>`<option value="${esc(c.id)}">${esc(regGrupo({tipo:'OS',cid:c.id}))}</option>`).join('');
+  el('regForm').elements.lid.innerHTML=lic.procesos.filter(p=>['preparacion','presentada','ganada','perdida'].includes(p.etapa)||regs().some(d=>d.lid===p.id))
+    .map(p=>`<option value="${esc(p.id)}">${esc((p.propCod?p.propCod+' · ':'')+propNombre(p))}</option>`).join('')||'<option value="">Primero marca una en Licitaciones</option>';
   el('regGrupos').innerHTML=[...new Set(regs().map(d=>d.grupo).filter(Boolean))].map(g=>`<option value="${esc(g)}">`).join('');
   regLimpiar(); regPintar();
 }
@@ -2513,15 +2529,18 @@ function regPintar(){
       return `<tr><td class="l" style="white-space:nowrap">${d.fecha?fmtD(d.fecha):'—'}</td><td class="l">${d.sentido==='enviado'?'↗ Enviado':'↘ Recibido'}</td><td class="l"><b>${esc(d.numero)}</b><br><span style="color:var(--muted)">${esc(d.asunto)}</span></td><td class="l" style="white-space:nowrap">${v?'vence '+fmtDO(v):''}</td><td class="l">${d.estado==='pendiente'?'<b style="color:var(--gold)">Pendiente</b>':'Atendido'}</td><td class="l" style="white-space:nowrap">${safeUrl(d.enlace)?`<a class="lnk" href="${esc(safeUrl(d.enlace))}" target="_blank" rel="noopener">↗</a> `:''}${d.carta?`<button type="button" class="tbtn" data-dword="${d.id}">Word</button> <button type="button" class="tbtn" data-ddrv="${d.id}">Drive</button> `:''}<button type="button" class="tbtn" data-ded="${d.id}">Editar</button> <button type="button" class="del" data-ddel="${d.id}" title="Borrar">×</button></td></tr>`; }).join('')
   }</tbody></table></div></div>`).join('')||'<p class="hint">Aún no hay documentos registrados.</p>';
 }
-const REG_LIBRES=['numero','para','atencion','ref','cuerpo','items'];
+const REG_LIBRES=['numero','asunto','para','atencion','ref','cuerpo','items'];
 el('regForm').addEventListener('input',ev=>{ if(REG_LIBRES.includes(ev.target.name)) ev.target.dataset.auto=ev.target.value?'0':'1'; else regAjustar(); });
 el('regForm').addEventListener('change',ev=>{ const f=el('regForm').elements;
-  if(ev.target.name==='plantilla'&&ev.target.value==='cot'&&regEdit===null&&!f.asunto.value){ const c=state.consultancies.find(x=>String(x.id)===String(f.cid.value)); f.asunto.value='Cotización'+(c?' para la elaboración del expediente técnico «'+String(c.nombre||'').replace(/[«»]/g,'')+'»':''); } if(!REG_LIBRES.includes(ev.target.name)) regAjustar(); });
+  if(!REG_LIBRES.includes(ev.target.name)) regAjustar(); });
 el('regForm').addEventListener('submit',ev=>{
   ev.preventDefault(); const d=regLeer(), l=regs();
   if(l.some(x=>x.id!==regEdit&&x.sentido===d.sentido&&(x.numero||'').toLowerCase()===d.numero.toLowerCase())&&!confirm('Ya hay un documento con ese número. ¿Guardar de todos modos?')) return;
   const viejo=l.find(x=>x.id===regEdit);
-  d.codigo=(viejo&&viejo.tipo===d.tipo&&viejo.grupo===d.grupo)?viejo.codigo:regCodigo(d);
+  if(d.tipo==='PR'){ const p=regProc(d); if(!p){ alert('Primero marca en Licitaciones la convocatoria con «Vamos a presentar propuesta».'); return; }
+    if(!p.propCod){ p.propCod=propSiguiente(); licSave(); } d.grupo=propNombre(p); }
+  else d.lid='';
+  d.codigo=(viejo&&viejo.tipo===d.tipo&&viejo.grupo===d.grupo&&viejo.lid===d.lid)?viejo.codigo:regCodigo(d);
   if(d.sentido==='enviado'&&d.clase==='Carta'){ const f=el('regForm').elements; const c={para:f.para.value.trim(),atencion:f.atencion.value.trim(),ref:f.ref.value.trim(),cuerpo:f.cuerpo.value.trim(),plantilla:f.plantilla.value,items:f.plantilla.value==='cot'?f.items.value.replace(/\s+$/,''):''};
     if(ev.submitter&&ev.submitter.id==='regWord'||(viejo&&viejo.carta)) d.carta=c; }
   if(viejo) Object.assign(viejo,d); else l.push(Object.assign({id:Date.now()},d));
@@ -2533,7 +2552,7 @@ el('regOut').addEventListener('click',ev=>{
   const dv=ev.target.closest('[data-ddrv]'); if(dv){ const d=regs().find(x=>String(x.id)===dv.dataset.ddrv); if(d) cartaADrive(d.id); return; }
   const ed=ev.target.closest('[data-ded]'), del=ev.target.closest('[data-ddel]');
   if(ed){ const d=regs().find(x=>String(x.id)===ed.dataset.ded); if(!d) return; regEdit=d.id; const f=el('regForm').elements;
-    ['sentido','clase','tipo','cid','grupo','fecha','numero','asunto','plazo','estado','enlace'].forEach(k=>{ f[k].value=d[k]==null?'':d[k]; });
+    ['sentido','clase','tipo','cid','lid','grupo','fecha','numero','asunto','plazo','estado','enlace'].forEach(k=>{ f[k].value=d[k]==null?'':d[k]; });
     ['para','atencion','ref','cuerpo','plantilla','items'].forEach(k=>{ f[k].value=(d.carta||{})[k]||''; }); el('regItems').classList.toggle('hidden',f.plantilla.value!=='cot');
     el('regTit').textContent='Editar documento'; regAjustar(); el('regForm').scrollIntoView({block:'center'}); }
   if(del){ const d=regs().find(x=>String(x.id)===del.dataset.ddel); if(d&&confirm('¿Borrar del registro «'+d.numero+'»? El archivo de Drive no se toca.')){ state.documentos=regs().filter(x=>x!==d); autosave(); regInicio(); } }
@@ -3324,7 +3343,7 @@ function licNorm(d){
       req:{expMonto:+rq.expMonto||0, expEspecialidad:s(rq.expEspecialidad), expDesc:s(rq.expDesc), otros:s(rq.otros),
         personal:arr(rq.personal).map(x=>({id:s(x.id)||eid(),cargo:s(x.cargo),anios:+x.anios||0}))},
       checklist:arr(p.checklist).map(x=>({id:s(x.id)||eid(),item:s(x.item),listo:!!x.listo})),
-      oferta:+p.oferta||0, ganador:s(p.ganador), montoGanador:+p.montoGanador||0, notas:s(p.notas), gestionRef:s(p.gestionRef), creado:s(p.creado)||todayISO() }; }),
+      propCod:s(p.propCod), oferta:+p.oferta||0, ganador:s(p.ganador), montoGanador:+p.montoGanador||0, notas:s(p.notas), gestionRef:s(p.gestionRef), creado:s(p.creado)||todayISO() }; }),
     descartados:arr(d.descartados).map(s), interesantes:[...new Set(arr(d.interesantes).map(s).filter(Boolean))], _updated:+d._updated||0 };
 }
 function licStatus(t){ const s=el('licStatus'); if(s) s.textContent=t; }
@@ -3454,7 +3473,9 @@ function renderLDet(){
   const etOpt=Object.entries(ETAPAS).map(([k,v])=>`<option value="${k}"${k===p.etapa?' selected':''}>${v}</option>`).join('');
   el('lDet').innerHTML=`
     <div class="exportbar"><button class="tbtn" type="button" data-lact="back">← Volver a la lista</button>
-      <label class="exp-lbl" for="letapa" style="margin-left:auto">Etapa</label><select class="sl" id="letapa" ${a} data-f="etapa" style="width:auto">${etOpt}</select></div>
+      <label style="margin-left:auto;display:flex;gap:6px;align-items:center;font-weight:600;cursor:pointer"><input type="checkbox" data-lact="vamos"${['preparacion','presentada','ganada'].includes(p.etapa)?' checked':''}${['presentada','ganada','perdida'].includes(p.etapa)?' disabled':''}> Vamos a presentar propuesta</label>
+      ${['preparacion','presentada'].includes(p.etapa)?'<button class="tbtn" type="button" data-lact="carta">Hacer la carta →</button>':''}
+      <label class="exp-lbl" for="letapa">Etapa</label><select class="sl" id="letapa" ${a} data-f="etapa" style="width:auto">${etOpt}</select></div>
     <div class="panel"><div class="panel-b" style="display:flex;flex-direction:column;gap:8px">
       <div id="lsemh" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"></div>
       <input class="emp-name" ${a} data-f="objeto" value="${esc(p.objeto)}" placeholder="Objeto de la convocatoria" aria-label="Objeto" style="font-size:19px">
@@ -3563,6 +3584,8 @@ function setL(t){
     if(act==='back'){ lOpen=null; renderLic(); return; }
     const p=findL(lOpen); if(!p) return;
     const msg2=t=>{ const m=el('lmsg2'); if(m) m.innerHTML=`<div class="xmsg">${esc(t)}</div>`; };
+    if(act==='vamos'){ if(b.checked){ p.etapa='preparacion'; if(!p.propCod) p.propCod=propSiguiente(); } else p.etapa='evaluada'; licSave(); renderLDet(); return; }
+    if(act==='carta'){ if(!p.propCod){ p.propCod=propSiguiente(); licSave(); } goMod('documentos'); const f=el('regForm').elements; f.tipo.value='PR'; f.lid.value=p.id; regAjustar(); return; }
     if(act==='addR'){ p.req.personal.push({id:eid(),cargo:'',anios:0}); licSave(); renderLDet(); const r=document.querySelectorAll('#lDet tbody input[data-f="cargo"]'); if(r.length) r[r.length-1].focus(); }
     else if(act==='delR'){ p.req.personal=p.req.personal.filter(x=>x.id!==b.dataset.id); licSave(); renderLDet(); }
     else if(act==='anexos'){ const r=generarAnexos(p); const m=el('lmsg2');
@@ -4124,7 +4147,7 @@ function cartaDocx(d){
     P([{t:'Asunto: ',b:true},{t:d.asunto||''}],{just:true})+
     (refs.length?P([{t:'Referencia: ',b:true},{t:refs.length>1?refs.map((r,i)=>(i+1)+') '+r).join('\n'):refs[0]}]):'')+E+
     P('De mi mayor consideración:')+E+
-    (c.cuerpo||'').split(/\n\s*\n/).map((t,i)=>P(t.trim(),{just:true,after:160})+(i===0?cartaCuadro(c.items):'')).join('')+E+
+    (c.cuerpo||'').split(/\n\s*\n/).map((t,i)=>P(t.trim(),{just:!t.trim().includes('\n'),after:160})+(i===0?cartaCuadro(c.items):'')).join('')+E+
     P('Atentamente,',{keep:true})+P('',{keep:true})+P('',{keep:true})+P('',{keep:true})+P('_____________________________',{keep:true})+P('Gerente General');
   const doc=`${XML}<w:document ${NS}><w:body>${body}<w:sectPr><w:headerReference w:type="default" r:id="rId2"/><w:footerReference w:type="default" r:id="rId3"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="2552" w:right="1418" w:bottom="1418" w:left="1418" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`;
   const styles=`${XML}<w:styles ${NS}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="es-PE"/></w:rPr></w:rPrDefault></w:docDefaults></w:styles>`;
@@ -4189,6 +4212,8 @@ async function cartaADrive(id){
     const cuerpo=new Blob(['--'+sep+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(meta)+'\r\n--'+sep+'\r\nContent-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document\r\n\r\n',cartaDocx(d),'\r\n--'+sep+'--']);
     const f=await drvApi('https://www.googleapis.com/upload/drive/v3/files'+(d.driveId?'/'+d.driveId:'')+'?uploadType=multipart&fields=id,webViewLink',{method:d.driveId?'PATCH':'POST',headers:{'Content-Type':'multipart/related; boundary='+sep},body:cuerpo});
     d.driveId=f.id; d.enlace=f.webViewLink; autosave(); regPintar(); drvEst('✓ Guardada en Drive, carpeta «'+DRV_CARPETA+'»');
+    const p=d.tipo==='PR'?regProc(d):null;
+    if(p&&p.etapa==='preparacion'&&/^Presentación de propuesta/.test(d.asunto||'')&&confirm('Carta guardada. ¿Marco la convocatoria como «Presentada»? (Acepta solo si ya la entregaste.)')){ p.etapa='presentada'; licSave(); }
   }catch(e){ drvEst('No se guardó en Drive: '+e.message+'. La carta quedó registrada; puedes reintentar con el botón «Drive».'); }
 }
 
