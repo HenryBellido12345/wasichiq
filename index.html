@@ -2437,9 +2437,12 @@ function gmPintar(){
 }
 /* ---------- Resumen con reglas (no lee adjuntos) ---------- */
 const GM_GENERICAS=new Set('servicio servicios consultoria consultorias actualizacion expediente tecnico construccion reservorio arequipa distrito provincia departamento supervision elaboracion proyecto planta tratamiento potable saneamiento sedapar entregable mejoramiento ampliacion'.split(' '));
+/* códigos de reservorio: «N-8», «N8», «R-01», «R1» cuentan como el mismo */
+const gmCod=t=>[...nrm(t).matchAll(/\b([nr])[- ]?0*(\d{1,3})\b/g)].map(x=>x[1]+x[2]);
 function gmClaves(){
+  const cods=state.consultancies.map(c=>new Set(gmCod(c.nombre)));
   const l=state.consultancies.map(c=>new Set((nrm(c.nombre).match(/[a-z]{5,}/g)||[]).filter(w=>!GM_GENERICAS.has(w))));
-  return state.consultancies.map((c,i)=>({c,num:String((c.contrato||{}).numero||'').match(/\d{6,}/g)||[],pal:[...l[i]].filter(w=>l.every((s,j)=>j===i||!s.has(w)))}));
+  return state.consultancies.map((c,i)=>({c,num:String((c.contrato||{}).numero||'').match(/\d{6,}/g)||[],cod:[...cods[i]].filter(w=>cods.every((s,j)=>j===i||!s.has(w))),pal:[...l[i]].filter(w=>l.every((s,j)=>j===i||!s.has(w)))}));
 }
 function gmHito(m){
   const t=nrm(m.asunto+' '+m.resumen);
@@ -2462,7 +2465,7 @@ function gmResumen(os,cot){
   const claves=gmClaves(), NOM={ini:'Orden de servicio / notificación',obs:'Observaciones',conf:'Conformidad'};
   const ords=claves.map(k=>({k,h:{}})); let sueltos=0;
   os.forEach(m=>{ const tipo=gmHito(m); if(!tipo) return; const t=nrm(m.asunto+' '+m.resumen);
-    let o=ords.filter(o=>o.k.num.some(n=>t.includes(n))); if(!o.length) o=ords.filter(o=>o.k.pal.some(w=>t.includes(w)));
+    let o=ords.filter(o=>o.k.num.some(n=>t.includes(n))); if(!o.length) o=ords.filter(o=>o.k.pal.some(w=>t.includes(w))||gmCod(t).some(x=>o.k.cod.includes(x)));
     if(o.length!==1){ sueltos++; return; } (o[0].h[tipo]=o[0].h[tipo]||[]).push(m); });
   const bloqueOs=ords.map(({k,h})=>{ const c=k.c, ct=c.contrato||{}, ents=c.entregables||[];
     const anot={ini:!!ct.inicio,obs:ents.some(e=>(e.observaciones||[]).length),conf:!!ents.length&&ents.every(e=>e.conformidad)};
