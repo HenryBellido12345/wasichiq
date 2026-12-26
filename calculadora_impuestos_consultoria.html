@@ -1574,6 +1574,17 @@ function entStatus(e, ctIni){
 
 const pOpen=new Set();
 el('pwrap').addEventListener('toggle',ev=>{ const d=ev.target; if(!d.dataset||!d.dataset.pd) return; if(d.open) pOpen.add(d.dataset.pd); else pOpen.delete(d.dataset.pd); },true);
+/* penalidad por mora ESTIMADA (TDR 16.1): 0.10 × monto ÷ (F × plazo); F=0.40 hasta 60 días, 0.25 si es más; tope 10 % del contrato.
+   Cuenta el atraso de la entrega y el de cada levantamiento; los días de la entidad no cuentan. */
+function penalidad(c,ct){
+  const l=c.entregables||[], total=+ct.monto||l.reduce((a,e)=>a+(+e.ingreso||0),0); let dias=0, bruto=0, porDia=0;
+  l.forEach(e=>{ const plazo=+e.diasEntrega||+ct.dias||0, monto=l.length>1?(+e.ingreso||0):total; if(!plazo||!monto) return;
+    const lev=(e.observaciones||[]).reduce((a,o)=>{ const v=levVence(o), r=parseD(o.levReal)||parseD(e.conformidad)||today(); return a+(v?Math.max(0,daysB(v,r)):0); },0);
+    const d=Math.max(0,retrasoDias(e,ct.inicio)||0)+lev, x=0.10*monto/((plazo<=60?0.40:0.25)*plazo);
+    dias+=d; bruto+=d*x; porDia=Math.max(porDia,x); });
+  const tope=r2(total*0.10);
+  return {dias,porDia:r2(porDia),tope,monto:Math.min(r2(bruto),tope),enTope:tope>0&&bruto>=tope};
+}
 /* tarjeta resumen de una consultoría: lo que hay que ver de un vistazo */
 function plResumen(c,ct,ini,dias,fin,total,cobrado){
   const l=c.entregables||[], todos=k=>l.length&&l.every(e=>parseD(e[k])), ult=k=>l.map(e=>parseD(e[k])).filter(Boolean).sort((a,b)=>b-a)[0];
@@ -1586,6 +1597,7 @@ function plResumen(c,ct,ini,dias,fin,total,cobrado){
     cel('Entrega',todos('fechaEnt')?fmtDO(ult('fechaEnt')):'Pendiente',atraso?atraso+' días de atraso':!ini?'sin plazo para comparar':todos('fechaEnt')?'a tiempo':'en curso',atraso?'var(--red)':'')+
     cel('Observaciones',obs.length||'Ninguna',obs.length?(lev===obs.length?'levantadas':(obs.length-lev)+' sin levantar')+(demora?' en '+demora+' días (plazo '+Math.max(...obs.map(levPlazo))+')':''):'',obs.length&&(lev<obs.length||obs.some(o=>{ const v=levVence(o), r=parseD(o.levReal); return v&&r&&r>v; }))?'var(--red)':'var(--green)')+
     cel('Conformidad',todos('conformidad')?fmtDO(ult('conformidad')):'Pendiente',todos('conformidad')?'otorgada':'',todos('conformidad')?'var(--green)':'')+
+    (p=>p.porDia?cel('Penalidad estimada',p.dias?f.format(p.monto):'Sin atraso',p.dias?p.dias+' días × '+f.format(p.porDia)+(p.enTope?' · llega al tope 10 %':' · tope '+f.format(p.tope))+(ct.inicio?'':' · sin contar la entrega'):'tope '+f.format(p.tope),p.dias?'var(--red)':'var(--green)'):'')(penalidad(c,ct))+
     cel('Cobro',total&&cobrado>=total-0.5?'Cobrado':'Pendiente',f.format(total&&cobrado>=total-0.5?cobrado:total-cobrado),total&&cobrado>=total-0.5?'var(--green)':'var(--gold)')
   }</div>`;
 }
