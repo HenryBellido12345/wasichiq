@@ -1546,7 +1546,8 @@ function renderC(){
       <td><button class="del" data-act="delK" data-c="${ci}" data-k="${ki}" title="Quitar">×</button></td></tr>`).join('');
     w.insertAdjacentHTML('beforeend',`<div class="ccard">
       <div class="ccard-h">
-        <input class="cname" data-c="${ci}" data-f="nombre" value="${esc(c.nombre)}" placeholder="Nombre de la consultoría">
+        ${c.nombre?`<div style="flex:1 1 100%">${cTitulo(c)}</div>`:''}
+        <label style="flex:1 1 100%;display:flex;gap:8px;align-items:center;font-size:11.5px;color:var(--muted)"><span style="white-space:nowrap">Nombre completo:</span><input data-c="${ci}" data-f="nombre" value="${esc(c.nombre)}" placeholder="Nombre de la consultoría" style="flex:1;min-width:0;font-size:12px;color:var(--muted)"></label>
         <input class="cclient" data-c="${ci}" data-f="cliente" value="${esc(c.cliente)}" placeholder="Cliente">
         <span class="csum"><span>Ing. neto <b id="ci_${ci}">—</b></span><span>Costo neto <b id="ck_${ci}">—</b></span><span title="IGV de compras recuperable como crédito fiscal">IGV créd. <b id="cg_${ci}">—</b></span><span>Margen <b class="pos" id="cm_${ci}">—</b></span></span>
         <button class="del" data-act="delC" data-c="${ci}" title="Eliminar consultoría">×</button>
@@ -1660,6 +1661,13 @@ function plResumen(c,ct,ini,dias,fin,total,cobrado){
     (p=>p.porDia?cel('Penalidad estimada',p.dias?f.format(p.monto):'Sin atraso',p.dias?p.dias+' días × '+f.format(p.porDia)+(p.enTope?' · llega al tope 10 %':' · tope '+f.format(p.tope))+(ct.inicio?'':' · sin contar la entrega'):'tope '+f.format(p.tope),p.dias?'var(--red)':'var(--green)'):'')(penalidad(c,ct))+
     cel('Cobro',total&&cobrado>=total-0.5?'Cobrado':'Pendiente',f.format(total&&cobrado>=total-0.5?cobrado:total-cobrado),total&&cobrado>=total-0.5?'var(--green)':'var(--gold)')
   }</div>`;
+}
+/* título común de una consultoría: el proyecto (lo que va entre «») y, debajo, qué servicio es */
+function cTitulo(c){
+  const n=c.nombre||'', m=n.match(/«([^»]+)»/);
+  let s=m?n.slice(0,m.index).replace(/^\s*servicio de consultor[ií]a( de obras?)? para (la |el )?/i,'').replace(/\s*del proyecto:?\s*$/i,'').trim():'';
+  if(s) s=s[0].toUpperCase()+s.slice(1);
+  return `<div style="font-weight:700;font-size:15px" title="${esc(n)}">${esc(m?m[1]:n||'(sin nombre)')}</div>${s?`<div style="font-size:12px;color:var(--muted)">${esc(s)}</div>`:''}`;
 }
 /* ---------- Lo que pide la orden / TDR en cada entregable ---------- */
 const reqDraft={}, reqMsg={}, reqFile={};
@@ -1836,7 +1844,7 @@ function renderPlazos(){
     return `<div class="ccard">
       <div class="ccard-h">
         <div style="flex:1;min-width:160px">
-          <div style="font-weight:700;font-size:15px" title="${esc(c.nombre)}">${esc(((c.nombre||'').match(/«([^»]+)»/)||[])[1]||c.nombre||'(sin nombre)')}</div>
+          ${cTitulo(c)}
           <div style="font-size:12px;color:var(--muted)">${esc(c.cliente)||'—'}${ct.numero?' · '+esc(ct.numero):''}${montoC?' · '+f.format(montoC):''}</div>
         </div>
       </div>
