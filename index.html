@@ -646,6 +646,12 @@
       <span class="md">Revisa las novedades del correo de la empresa: invitaciones a cotizar y avisos de las órdenes de servicio.</span>
       <span class="mgo" style="background:var(--inst)">Entrar</span>
     </button>
+    <button type="button" class="modcard" data-go="documentos" style="border-top-color:var(--slate)">
+      <span class="eyebrow">Módulo 7</span>
+      <span class="mt">Documentos</span>
+      <span class="md">Registro y codificación de cartas y oficios por proyecto, propuesta o cotización, con sus plazos.</span>
+      <span class="mgo" style="background:var(--slate)">Entrar</span>
+    </button>
   </div>
   <div class="panel"><div class="panel-h">Próximos vencimientos · 14 días</div><div class="panel-b" id="homeVenc"></div></div>
   <div class="flow" aria-label="Cómo se conectan los módulos">
@@ -679,6 +685,37 @@
     <span id="mEst" class="savestatus" role="status"></span>
   </div></div>
   <div id="mOut"></div>
+</div>
+
+<!-- ===== Documentos ===== -->
+<div class="wrap hidden" id="modReg">
+  <div class="modhead">
+    <div class="htitle">
+      <div class="eyebrow">Módulo 7</div>
+      <h1>Documentos</h1>
+      <p class="sub">Registro de lo enviado y lo recibido. Los archivos siguen en Google Drive; aquí se guarda su enlace.</p>
+    </div>
+    <div class="toolbar"><button class="tbtn" type="button" data-go="inicio">← Módulos</button></div>
+  </div>
+  <div id="regAlertas"></div>
+  <div class="panel"><div class="panel-h" id="regTit">Nuevo documento</div><div class="panel-b">
+    <form id="regForm" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;font-size:12px">
+      <label>Sentido<br><select class="sl" name="sentido"><option value="enviado">Enviado</option><option value="recibido">Recibido</option></select></label>
+      <label>Documento<br><select class="sl" name="clase"><option>Carta</option><option>Oficio</option><option>Informe</option><option>Otro</option></select></label>
+      <label>Pertenece a<br><select class="sl" name="tipo"><option value="OS">Orden de servicio</option><option value="PR">Propuesta</option><option value="CT">Cotización</option><option value="GE">General</option></select></label>
+      <label data-ver="OS">Orden<br><select class="sl" name="cid" style="max-width:280px"></select></label>
+      <label data-ver="PR CT">Nombre de la propuesta o cotización<br><input class="txt" name="grupo" list="regGrupos" style="width:260px"></label><datalist id="regGrupos"></datalist>
+      <label>Fecha<br><input class="txt" type="date" name="fecha" required></label>
+      <label style="flex:1;min-width:280px">Número<br><input class="txt" name="numero" required style="width:100%"></label>
+      <label style="flex:1 1 100%">Asunto<br><input class="txt" name="asunto" required style="width:100%"></label>
+      <label>Plazo para atender (días)<br><input class="txt num" type="number" min="0" name="plazo" style="width:90px"></label>
+      <label>Estado<br><select class="sl" name="estado"><option value="atendido">Atendido</option><option value="pendiente">Pendiente</option></select></label>
+      <label style="flex:1;min-width:240px">Enlace al archivo en Drive<br><input class="txt" name="enlace" placeholder="https://…" style="width:100%"></label>
+      <button class="tbtn" type="submit" style="background:var(--inst);border-color:var(--inst);color:#fff;font-weight:600">Guardar</button>
+      <button class="tbtn" type="button" id="regNo">Limpiar</button>
+    </form>
+  </div></div>
+  <div id="regOut"></div>
 </div>
 
 <!-- ===== Tablero gerencial ===== -->
@@ -2404,13 +2441,86 @@ el('btnPdf').addEventListener('click',exportPDF);
    Navegación entre módulos y módulo ② Experiencia
    Datos propios en Supabase (tabla wasichiq_experiencia), separados de Gestión.
    ===================================================================== */
-const MODS={inicio:'modHome',tablero:'modDash',licitaciones:'modLic',experiencia:'modExp',gestion:'modGestion',socios:'modMkt',empresa:'modEmp',correo:'modMail'};
+/* ---------- Documentos: registro y codificación ----------
+   Carta N° 0026-2026-WAS-OS2025002296 · correlativo de cartas enviadas, uno por año.
+   OS = orden de servicio · PR = propuesta · CT = cotización · GE = general */
+let regEdit=null;
+const regs=()=>state.documentos||(state.documentos=[]);
+const regOS=c=>(String((c&&c.contrato&&c.contrato.numero)||'').match(/\d{10}/)||[''])[0];
+function regGrupo(d){
+  if(d.tipo==='OS'){ const c=state.consultancies.find(x=>String(x.id)===String(d.cid)); const n=c?(((c.nombre||'').match(/«([^»]+)»/)||[])[1]||c.nombre):''; return c?'OS '+(regOS(c)||'')+' · '+n:'Orden de servicio'; }
+  if(d.tipo==='PR') return 'Propuesta · '+(d.grupo||'sin nombre');
+  if(d.tipo==='CT') return 'Cotización · '+(d.grupo||'sin nombre');
+  return 'General';
+}
+function regCodigo(d){
+  if(d.tipo==='OS'){ const c=state.consultancies.find(x=>String(x.id)===String(d.cid)); return 'OS'+regOS(c); }
+  if(d.tipo==='GE') return 'GE';
+  const mismos=regs().filter(x=>x.tipo===d.tipo&&x.codigo), ya=mismos.find(x=>(x.grupo||'').toLowerCase()===(d.grupo||'').toLowerCase());
+  if(ya) return ya.codigo;
+  return d.tipo+String(Math.max(0,...mismos.map(x=>+x.codigo.slice(2)||0))+1).padStart(3,'0');
+}
+function regSiguiente(d){
+  const anio=(d.fecha||'').slice(0,4)||String(today().getFullYear());
+  const n=Math.max(0,...regs().filter(x=>x.sentido==='enviado'&&x.clase==='Carta'&&(x.fecha||'').slice(0,4)===anio&&x.id!==regEdit)
+    .map(x=>+((x.numero||'').match(/(\d+)\s*-\s*\d{4}/)||[])[1]||0))+1;
+  return 'Carta N° '+String(n).padStart(4,'0')+'-'+anio+'-WAS-'+regCodigo(d);
+}
+const regLeer=()=>{ const f=el('regForm').elements; return {sentido:f.sentido.value,clase:f.clase.value,tipo:f.tipo.value,cid:f.cid.value,grupo:f.grupo.value.trim(),fecha:f.fecha.value,numero:f.numero.value.trim(),asunto:f.asunto.value.trim(),plazo:f.plazo.value===''?'':+f.plazo.value,estado:f.estado.value,enlace:f.enlace.value.trim()}; };
+function regAjustar(){
+  const f=el('regForm').elements, d=regLeer();
+  el('regForm').querySelectorAll('[data-ver]').forEach(n=>n.classList.toggle('hidden',!n.dataset.ver.includes(d.tipo)));
+  /* el número se propone solo para cartas nuevas que envía Wasichiq y que no se hayan escrito a mano */
+  if(regEdit===null&&(!f.numero.value||f.numero.dataset.auto==='1')){
+    const auto=d.sentido==='enviado'&&d.clase==='Carta'; f.numero.value=auto?regSiguiente(d):''; f.numero.dataset.auto=auto?'1':'0'; }
+}
+function regLimpiar(){
+  regEdit=null; const fm=el('regForm'); fm.reset(); fm.elements.numero.dataset.auto='1'; fm.elements.fecha.value=todayISO(); el('regTit').textContent='Nuevo documento'; regAjustar();
+}
+function regInicio(){
+  el('regForm').elements.cid.innerHTML=state.consultancies.map(c=>`<option value="${esc(c.id)}">${esc(regGrupo({tipo:'OS',cid:c.id}))}</option>`).join('');
+  el('regGrupos').innerHTML=[...new Set(regs().map(d=>d.grupo).filter(Boolean))].map(g=>`<option value="${esc(g)}">`).join('');
+  regLimpiar(); regPintar();
+}
+const regVence=d=>{ const a=parseD(d.fecha); return a&&+d.plazo>0?addDays(a,+d.plazo):null; };
+function regPintar(){
+  const l=regs();
+  const pend=l.filter(d=>d.estado==='pendiente').map(d=>({d,v:regVence(d)})).sort((a,b)=>(a.v||9e15)-(b.v||9e15));
+  el('regAlertas').innerHTML=pend.length?`<div class="panel"><div class="panel-h">Pendientes (${pend.length})</div><div class="panel-b">${pend.map(({d,v})=>{ const q=v?daysB(today(),v):null; const col=q===null?'var(--muted)':q<0?'var(--red)':q<=3?'var(--gold)':'var(--green)';
+    return `<div style="padding:4px 0;font-size:13px"><b style="color:${col}">${q===null?'Sin plazo':q<0?'Venció hace '+(-q)+' d':q===0?'Vence hoy':'Vence en '+q+' d'}</b> · ${esc(d.numero)} · ${esc(d.asunto)}</div>`; }).join('')}</div></div>`:'';
+  const g={}; l.forEach(d=>(g[regGrupo(d)]=g[regGrupo(d)]||[]).push(d));
+  el('regOut').innerHTML=Object.keys(g).sort().map(k=>`<div class="panel"><div class="panel-h">${esc(k)} (${g[k].length})</div><div class="panel-b" style="overflow-x:auto"><table style="width:100%;font-size:12.5px"><tbody>${
+    g[k].sort((a,b)=>(a.fecha||'').localeCompare(b.fecha||'')||(a.numero||'').localeCompare(b.numero||'')).map(d=>{ const v=regVence(d);
+      return `<tr><td class="l" style="white-space:nowrap">${d.fecha?fmtD(d.fecha):'—'}</td><td class="l">${d.sentido==='enviado'?'↗ Enviado':'↘ Recibido'}</td><td class="l"><b>${esc(d.numero)}</b><br><span style="color:var(--muted)">${esc(d.asunto)}</span></td><td class="l" style="white-space:nowrap">${v?'vence '+fmtDO(v):''}</td><td class="l">${d.estado==='pendiente'?'<b style="color:var(--gold)">Pendiente</b>':'Atendido'}</td><td class="l" style="white-space:nowrap">${safeUrl(d.enlace)?`<a class="lnk" href="${esc(safeUrl(d.enlace))}" target="_blank" rel="noopener">↗</a> `:''}<button type="button" class="tbtn" data-ded="${d.id}">Editar</button> <button type="button" class="del" data-ddel="${d.id}" title="Borrar">×</button></td></tr>`; }).join('')
+  }</tbody></table></div></div>`).join('')||'<p class="hint">Aún no hay documentos registrados.</p>';
+}
+el('regForm').addEventListener('input',ev=>{ if(ev.target.name==='numero') ev.target.dataset.auto=ev.target.value?'0':'1'; else regAjustar(); });
+el('regForm').addEventListener('change',ev=>{ if(ev.target.name!=='numero') regAjustar(); });
+el('regForm').addEventListener('submit',ev=>{
+  ev.preventDefault(); const d=regLeer(), l=regs();
+  if(l.some(x=>x.id!==regEdit&&x.sentido===d.sentido&&(x.numero||'').toLowerCase()===d.numero.toLowerCase())&&!confirm('Ya hay un documento con ese número. ¿Guardar de todos modos?')) return;
+  const viejo=l.find(x=>x.id===regEdit);
+  d.codigo=(viejo&&viejo.tipo===d.tipo&&viejo.grupo===d.grupo)?viejo.codigo:regCodigo(d);
+  if(viejo) Object.assign(viejo,d); else l.push(Object.assign({id:Date.now()},d));
+  autosave(); regInicio();
+});
+el('regNo').addEventListener('click',regLimpiar);
+el('regOut').addEventListener('click',ev=>{
+  const ed=ev.target.closest('[data-ded]'), del=ev.target.closest('[data-ddel]');
+  if(ed){ const d=regs().find(x=>String(x.id)===ed.dataset.ded); if(!d) return; regEdit=d.id; const f=el('regForm').elements;
+    ['sentido','clase','tipo','cid','grupo','fecha','numero','asunto','plazo','estado','enlace'].forEach(k=>{ f[k].value=d[k]==null?'':d[k]; });
+    el('regTit').textContent='Editar documento'; regAjustar(); el('regForm').scrollIntoView({block:'center'}); }
+  if(del){ const d=regs().find(x=>String(x.id)===del.dataset.ddel); if(d&&confirm('¿Borrar del registro «'+d.numero+'»? El archivo de Drive no se toca.')){ state.documentos=regs().filter(x=>x!==d); autosave(); regInicio(); } }
+});
+
+const MODS={inicio:'modHome',tablero:'modDash',licitaciones:'modLic',experiencia:'modExp',gestion:'modGestion',socios:'modMkt',empresa:'modEmp',correo:'modMail',documentos:'modReg'};
 function goMod(m){
   if(!MODS[m]) m='inicio';
   Object.entries(MODS).forEach(([k,id])=>{ const n=el(id); if(n) n.classList.toggle('hidden',k!==m); });
   if(m==='inicio') renderHome();
   if(m==='tablero'){ try{ renderDash(); }catch(e){ console.error('tablero',e); } }
   if(m==='experiencia') renderExpAll();
+  if(m==='documentos') regInicio();
   if(m==='socios') renderMkt();
   if(m==='empresa') renderEmp();
   if(m==='licitaciones'){ renderLic(); vigPull(); }
