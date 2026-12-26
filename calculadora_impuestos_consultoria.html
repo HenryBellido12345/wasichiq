@@ -719,7 +719,7 @@
         <label style="flex:1 1 100%">Referencia (una por línea)<br><textarea class="txt" name="ref" rows="2" style="width:100%"></textarea></label>
         <label style="flex:1 1 100%">Texto de la carta (deja una línea en blanco entre párrafos)<br><textarea class="txt" name="cuerpo" rows="7" style="width:100%"></textarea></label>
       </div>
-      <button class="tbtn" type="submit" id="regWord" style="background:var(--inst);border-color:var(--inst);color:#fff;font-weight:600">Guardar y generar Word</button>
+      <button class="tbtn" type="submit" id="regWord" style="background:var(--inst);border-color:var(--inst);color:#fff;font-weight:600">Guardar en Drive</button>
       <button class="tbtn" type="submit">Guardar</button>
       <button class="tbtn" type="button" id="regNo">Limpiar</button>
     </form>
@@ -2520,7 +2520,7 @@ el('regForm').addEventListener('submit',ev=>{
   if(d.sentido==='enviado'&&d.clase==='Carta'){ const f=el('regForm').elements; const c={para:f.para.value.trim(),atencion:f.atencion.value.trim(),ref:f.ref.value.trim(),cuerpo:f.cuerpo.value.trim()};
     if(ev.submitter&&ev.submitter.id==='regWord'||(viejo&&viejo.carta)) d.carta=c; }
   if(viejo) Object.assign(viejo,d); else l.push(Object.assign({id:Date.now()},d));
-  autosave(); const nuevo=viejo||l[l.length-1]; regInicio(); if(ev.submitter&&ev.submitter.id==='regWord'){ cartaDescargar(nuevo); cartaADrive(nuevo.id); }
+  autosave(); const nuevo=viejo||l[l.length-1]; regInicio(); if(ev.submitter&&ev.submitter.id==='regWord')cartaADrive(nuevo.id);
 });
 el('regNo').addEventListener('click',regLimpiar);
 el('regOut').addEventListener('click',ev=>{
