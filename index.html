@@ -4138,8 +4138,8 @@ function cartaNombre(d){
   return ((n?'Carta '+n.slice(-3):'Carta')+' - '+(d.codigo||'').replace(/^OS/,'OS ')+' - '+(d.asunto||'').slice(0,60)).replace(/[\\/:*?"<>|]+/g,' ').trim()+'.docx';
 }
 const cartaDescargar=d=>dl(cartaDocx(d),cartaNombre(d));
-/* ---------- guardar la carta en el Drive de la empresa (permiso drive.file: solo lo que crea la app) ---------- */
-const DRV_SCOPE='https://www.googleapis.com/auth/drive.file', DRV_CUENTA='wasichiq.consultores@gmail.com', DRV_CARPETA='Wasichiq App - Cartas';
+/* ---------- guardar la carta en el Drive de la empresa (el permiso cubre todo el Drive; la app solo escribe en la carpeta de cartas) ---------- */
+const DRV_SCOPE='https://www.googleapis.com/auth/drive', DRV_CUENTA='wasichiq.consultores@gmail.com', DRV_CARPETA='5. Documentos Emitidos';
 let drvTok='', drvExp=0;
 const drvEst=t=>{ el('regDrv').textContent=t; };
 window.addEventListener('hashchange',()=>{ if(location.hash==='#documentos') gmScript().catch(()=>{}); });
@@ -4166,9 +4166,9 @@ async function cartaADrive(id){
     const G='https://www.googleapis.com/drive/v3/';
     const yo=await drvApi(G+'about?fields=user(emailAddress)');
     if((yo.user.emailAddress||'').toLowerCase()!==DRV_CUENTA){ drvTok=''; throw new Error('elegiste otra cuenta; usa '+DRV_CUENTA); }
-    const q="name='"+DRV_CARPETA+"' and mimeType='application/vnd.google-apps.folder' and trashed=false";
+    const q="name='"+DRV_CARPETA+"' and mimeType='application/vnd.google-apps.folder' and 'root' in parents and trashed=false";
     let carpeta=((await drvApi(G+'files?fields=files(id)&q='+encodeURIComponent(q))).files||[])[0];
-    if(!carpeta) carpeta=await drvApi(G+'files?fields=id',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:DRV_CARPETA,mimeType:'application/vnd.google-apps.folder'})});
+    if(!carpeta) throw new Error('no encuentro la carpeta «'+DRV_CARPETA+'» en Mi unidad');
     /* si la carta ya estaba en Drive se reemplaza, sin crear copias */
     const meta=d.driveId?{name:cartaNombre(d)}:{name:cartaNombre(d),parents:[carpeta.id]}, sep='wasichiq'+Date.now();
     const cuerpo=new Blob(['--'+sep+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(meta)+'\r\n--'+sep+'\r\nContent-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document\r\n\r\n',cartaDocx(d),'\r\n--'+sep+'--']);
