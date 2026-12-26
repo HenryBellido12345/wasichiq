@@ -1398,19 +1398,62 @@ function lineaT(c){
   P.push({t:'Revisión',ok:!!conf||!!obs.length,real:max(obs),prog:revP,sinP:'10 días',hecho:'sin observaciones'},
     {t:'Conformidad',ok:!!conf,real:confR,prog:confP,sinP:'7 días hábiles'},
     {t:'Factura',ok:todo(nF),real:todo(nF)?max(ents.map(e=>parseD(e.fechaFactura)).filter(Boolean)):null,prog:null,sinP:'tras la conformidad',hecho:'emitida'},
-    {t:'Pago',ok:todo(nC),real:null,prog:pagoB?habiles(pagoB,10):null,sinP:'10 días hábiles',hecho:'cobrado'});
+    {t:'Pago',ok:todo(nC),real:todo(nC)?max(ents.map(e=>parseD(e.fechaCobro)).filter(Boolean)):null,prog:pagoB?habiles(pagoB,10):null,sinP:'10 días hábiles',hecho:'cobrado'});
   const sig=P.findIndex(p=>!p.ok), hoy=today();
-  const li=(cls,dot,t,v)=>`<li class="${cls}"><span class="tl-d">${dot}</span><b>${t}</b><small>${v}</small></li>`;
-  const prog=P.map((p,i)=>li('pr',i+1,p.t,p.prog?fmtDO(p.prog):(p.sinP||'—'))).join('');
+  const li=(cls,dot,t,v,k)=>`<li class="${cls}"${k?` data-tl="${k}" data-tlc="${esc(c.id)}" role="button" tabindex="0" title="Anotar o corregir" style="cursor:pointer"`:''}><span class="tl-d">${dot}</span><b>${t}</b><small>${v}</small></li>`;
+  const prog=P.map((p,i)=>li('pr',i+1,p.t,p.prog?fmtDO(p.prog):(p.sinP||'—'),p.t.startsWith('Entrega')?'plazo':'')).join('');
   const real=P.map((p,i)=>{ const atraso=(i>1&&p.prog)?daysB(p.prog,p.real||hoy):0, tarde=atraso>0&&(p.real||!p.ok);
     const est=p.ok?(tarde?'tarde':'ok'):tarde?'mal':i===sig?'sig':'';
     const v=p.ok?(p.real?fmtDO(p.real):(p.hecho||'hecho')):(p.sinR||'pendiente');
     const nota=i<2||!p.prog?'':tarde?`<em>${atraso} d de atraso</em>`:p.ok&&p.real?'<em>a tiempo</em>':'';
-    return li(est,p.ok?'✓':i+1,'',v+nota); }).join('');
-  return `<div class="tlw"><div class="tl-f"><span class="tl-n">Programado</span><ol class="tl">${prog}</ol></div><div class="tl-f"><span class="tl-n">Real</span><ol class="tl tl-r">${real}</ol></div></div>`;
+    const k={'OS / contrato':'os','Inicio del servicio':'ini','Revisión':'rev','Conformidad':'conf','Factura':'fac','Pago':'pag'}[p.t]||'ent:'+(i-2);
+    return li(est,p.ok?'✓':i+1,'',v+nota,k); }).join('');
+  return `<div class="tlw"><div class="tl-f"><span class="tl-n">Programado</span><ol class="tl">${prog}</ol></div><div class="tl-f"><span class="tl-n">Real</span><ol class="tl tl-r">${real}</ol></div></div><div class="sub" style="font-size:11.5px">Haz clic en un círculo para anotar o corregir su fecha.</div><div class="tl-ed"></div>`;
 }
+/* con un solo entregable, el inicio y el plazo son los del contrato: se llenan una sola vez */
+function uniPlazo(){ state.consultancies.forEach(c=>{ const ct=c.contrato, l=c.entregables||[]; if(!ct||l.length!==1) return; const e=l[0];
+  if(!ct.inicio&&e.fechaInicio) ct.inicio=e.fechaInicio; if(!ct.dias&&e.diasEntrega) ct.dias=+e.diasEntrega;
+  if(ct.inicio) e.fechaInicio=''; if(ct.dias) e.diasEntrega=+ct.dias; }); }
+/* editor de fechas sobre la línea de tiempo */
+function tlCampos(c,k){
+  const ct=c.contrato||{}, l=c.entregables||[], n=i=>l.length>1?' · entregable '+(i+1):'';
+  const F=(t,p,v,tipo)=>({t,p,v:v||'',tipo:tipo||'date'});
+  if(k==='os') return [F('Fecha de OS / contrato','ct.fechaOS',ct.fechaOS)];
+  if(k==='ini'||k==='plazo') return [F('Inicio del servicio','ct.inicio',ct.inicio),F('Plazo (días)','ct.dias',ct.dias,'number')];
+  if(k.startsWith('ent:')){ const i=+k.slice(4); return l[i]?[F('Entrega presentada'+n(i),'e.'+i+'.fechaEnt',l[i].fechaEnt)]:[]; }
+  if(k==='rev') return l.flatMap((e,i)=>{ const o=(e.observaciones||[]).slice(-1)[0]||{}; return [F('Observaciones recibidas'+n(i),'o.'+i+'.obsInicio',o.obsInicio),F('Observaciones levantadas'+n(i),'o.'+i+'.levReal',o.levReal)]; });
+  const campo={conf:['Conformidad','conformidad'],fac:['Factura emitida','fechaFactura'],pag:['Pago recibido','fechaCobro']}[k];
+  return campo?l.map((e,i)=>F(campo[0]+n(i),'e.'+i+'.'+campo[1],e[campo[1]])):[];
+}
+function tlAbrir(li){
+  const card=li.closest('.ccard'), box=card.querySelector('.tl-ed'), c=state.consultancies.find(x=>String(x.id)===li.dataset.tlc), k=li.dataset.tl;
+  if(!c) return; if(box.dataset.k===k&&box.innerHTML){ box.innerHTML=''; return; }
+  const campos=tlCampos(c,k); box.dataset.k=k; box.dataset.c=c.id;
+  box.innerHTML=campos.length?`<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin:8px 0;padding:10px;border:1px solid var(--hair);border-radius:8px;background:var(--card)">${campos.map(f=>`<label style="font-size:12px;display:flex;flex-direction:column;gap:3px">${f.t}<input class="txt" type="${f.tipo}" ${f.tipo==='number'?'min="0" style="width:90px"':''} data-p="${f.p}" data-ant="${esc(f.v)}" value="${esc(f.v)}"></label>`).join('')}<button type="button" class="tbtn" data-tlok>Guardar</button><button type="button" class="tbtn" data-tlno>Cancelar</button></div>`:'<div class="sub" style="margin:8px 0">Primero agrega un entregable.</div>';
+  const inp=box.querySelector('input'); if(inp) inp.focus();
+}
+function tlGuardar(box){
+  const c=state.consultancies.find(x=>String(x.id)===box.dataset.c); if(!c) return; c.contrato=c.contrato||{};
+  box.querySelectorAll('input[data-p]').forEach(inp=>{ const v=inp.value; if(v===inp.dataset.ant) return; const [tipo,a,b]=inp.dataset.p.split('.');
+    if(tipo==='ct'){ c.contrato[a]=a==='dias'?(v===''?'':+v):v;
+      if(c.entregables.length===1&&!v){ if(a==='inicio') c.entregables[0].fechaInicio=''; if(a==='dias') c.entregables[0].diasEntrega=''; } return; }
+    const e=c.entregables[+a];
+    if(tipo==='o'){ e.observaciones=e.observaciones||[]; if(!e.observaciones.length){ if(!v) return; e.observaciones.push({id:nid(),desc:'',obsInicio:'',obsFin:'',obsEnlace:'',levInicio:'',levDias:'',levReal:'',levEnlace:''}); }
+      e.observaciones[e.observaciones.length-1][b]=v; return; }
+    e[b]=v;
+    if(b==='fechaFactura'){ e.facturado=!!v; if(!v){ e.cobrado=false; e.fechaCobro=''; } }
+    if(b==='fechaCobro'){ e.cobrado=!!v; if(v){ e.facturado=true; if(!e.fechaFactura) e.fechaFactura=v; } }
+  });
+  uniPlazo(); renderC(); renderPlazos(); paint(); autosave();
+}
+el('cwrap').addEventListener('click',ev=>{
+  const ok=ev.target.closest('[data-tlok]'); if(ok) return tlGuardar(ok.closest('.tl-ed'));
+  const no=ev.target.closest('[data-tlno]'); if(no){ no.closest('.tl-ed').innerHTML=''; return; }
+  const li=ev.target.closest('li[data-tl]'); if(li) tlAbrir(li);
+});
+el('cwrap').addEventListener('keydown',ev=>{ const li=ev.target.closest('li[data-tl]'); if(li&&(ev.key==='Enter'||ev.key===' ')){ ev.preventDefault(); tlAbrir(li); } });
 function renderC(){
-  migFechas();
+  migFechas(); uniPlazo();
   const w=el('cwrap'); w.innerHTML='';
   state.consultancies.forEach((c,ci)=>{
     const ctIni=c.contrato&&c.contrato.inicio;
@@ -1607,10 +1650,11 @@ function renderPlazos(){
           <span class="sem" style="background:${s.c[0]};color:${s.c[1]}">${s.txt}</span>
         </div>
         <div class="ecard-dates">
-          <div class="df"><label>Fecha de inicio</label><input type="date" data-c="${ci}" data-e="${ei}" data-f="fechaInicio" value="${e.fechaInicio||''}"></div>
-          <div class="df"><label>Tiempo de entrega (días)</label><input class="txt num" style="width:92px" type="number" min="0" step="1" data-c="${ci}" data-e="${ei}" data-f="diasEntrega" value="${e.diasEntrega||''}" placeholder="0"></div>
+          ${c.entregables.length===1?`<div class="df"><label>Fecha de inicio</label><span class="dv">${ct.inicio?fmtDO(parseD(ct.inicio)):'—'}</span></div>
+          <div class="df"><label>Tiempo de entrega (días)</label><span class="dv">${ct.dias||'—'}</span></div>`:`<div class="df"><label>Fecha de inicio</label><input type="date" data-c="${ci}" data-e="${ei}" data-f="fechaInicio" value="${e.fechaInicio||''}"></div>
+          <div class="df"><label>Tiempo de entrega (días)</label><input class="txt num" style="width:92px" type="number" min="0" step="1" data-c="${ci}" data-e="${ei}" data-f="diasEntrega" value="${e.diasEntrega||''}" placeholder="0"></div>`}
           <div class="df"><label>Entrega comprometida</label><span class="dv">${dl?fmtDO(dl):(e.fechaInicio||ct.inicio?'—':'falta inicio')}</span></div>
-          <div class="df"><label>Entrega real</label><input type="date" data-c="${ci}" data-e="${ei}" data-f="fechaEnt" value="${e.fechaEnt||''}"></div>
+          <div class="df"><label>Entrega real</label><span class="dv">${e.fechaEnt?fmtDO(parseD(e.fechaEnt)):'se anota en la línea de tiempo'}</span></div>
           <div class="df"><label>Días de retraso</label><span class="dv" style="color:${ret>0?'var(--red)':'var(--green)'}">${ret>0?ret+(entregado?' d':' d (en curso)'):'0'}</span></div>
           <div class="df" style="flex:1;min-width:220px"><label>Enlace del entregable presentado (URL)</label><div class="lnkrow"><input class="txt" data-c="${ci}" data-e="${ei}" data-f="enlaceEnt" value="${esc(e.enlaceEnt||'')}" placeholder="https://…">${safeUrl(e.enlaceEnt)?`<a class="lnk" href="${esc(safeUrl(e.enlaceEnt))}" target="_blank" rel="noopener" title="Abrir">↗</a>`:''}</div></div>
         </div>
