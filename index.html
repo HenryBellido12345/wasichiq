@@ -2785,7 +2785,7 @@ function regAjustar(){
   setTimeout(()=>regVista());
 }
 function regLimpiar(){
-  regEdit=null; const fm=el('regForm'); delete fm.elements.asunto.dataset.nom; fm.reset(); REG_LIBRES.forEach(k=>fm.elements[k].dataset.auto='1'); fm.elements.fecha.value=todayISO(); el('regTit').textContent='Nuevo documento'; regAjustar();
+  regEdit=null; const fm=el('regForm'); fm.reset(); REG_LIBRES.forEach(k=>fm.elements[k].dataset.auto='1'); fm.elements.fecha.value=todayISO(); el('regTit').textContent='Nuevo documento'; regAjustar();
 }
 function regInicio(){
   el('regForm').elements.cid.innerHTML=state.consultancies.map(c=>`<option value="${esc(c.id)}">${esc(regGrupo({tipo:'OS',cid:c.id}))}</option>`).join('');
@@ -2806,13 +2806,12 @@ function regPintar(){
       return `<tr><td class="l" style="white-space:nowrap">${d.fecha?fmtD(d.fecha):'—'}</td><td class="l">${d.sentido==='enviado'?'↗ Enviado':'↘ Recibido'}</td><td class="l"><b>${esc(d.numero)}</b><br><span style="color:var(--muted)">${esc(d.asunto)}</span></td><td class="l" style="white-space:nowrap">${v?'vence '+fmtDO(v):''}</td><td class="l">${d.estado==='pendiente'?'<b style="color:var(--gold)">Pendiente</b>':'Atendido'}</td><td class="l" style="white-space:nowrap">${safeUrl(d.enlace)?`<a class="lnk" href="${esc(safeUrl(d.enlace))}" target="_blank" rel="noopener">↗</a> `:''}${d.carta?`<button type="button" class="tbtn" data-dword="${d.id}">Word</button> <button type="button" class="tbtn" data-ddrv="${d.id}">Drive</button> `:''}<button type="button" class="tbtn" data-ded="${d.id}">Editar</button> <button type="button" class="del" data-ddel="${d.id}" title="Borrar">×</button></td></tr>`; }).join('')
   }</tbody></table></div></div>`).join('')||'<p class="hint">Aún no hay documentos registrados.</p>';
 }
-/* al escribir el asunto de una carta nueva de una orden, se completa con el nombre del servicio tal como figura (una sola vez: si se borra, se respeta) */
-el('regForm').elements.asunto.addEventListener('change',()=>{
-  const f=el('regForm').elements, a=f.asunto, nom=regCorto().trim(), t=a.value.trim();
-  if(!t){ delete a.dataset.nom; return; }
-  if(regEdit!==null||!nom||el('regCarta').classList.contains('hidden')||a.dataset.nom===nom||t.toLowerCase().includes(nom.toLowerCase())) return;
-  a.value=t.replace(/[\s:.,-]+$/,'')+': '+nom; a.dataset.nom=nom;
-});
+/* asunto de una carta nueva de una orden: lleva siempre el nombre del servicio tal como figura */
+function regAsunto(t){
+  t=String(t||'').trim(); const nom=regCorto().trim();
+  if(regEdit!==null||!nom||el('regCarta').classList.contains('hidden')||t.toLowerCase().includes(nom.toLowerCase())) return t;
+  return t?t.replace(/[\s:.,-]+$/,'')+': '+nom:nom;
+}
 /* vista previa: imita la hoja que genera cartaDocx */
 function regVista(){
   const f=el('regForm').elements, caja=el('regVista'), ver=!el('regCarta').classList.contains('hidden');
@@ -2825,7 +2824,7 @@ function regVista(){
   el('regHoja').innerHTML=`<div class="rv-cab"><img alt="Wasichiq" src="data:image/png;base64,${CARTA_LOGO}"><div><b>RUC 20611306122</b><br>Urb. Residencial Asís, Zona A – B02, Sachaca, Arequipa<br>+51 997 004 172<br>wasichiq.consultores@gmail.com</div></div>`+
     p('Arequipa, '+String(d.getDate()).padStart(2,'0')+' de '+mes+' del '+String(d.getFullYear()).replace(/^(\d)/,'$1,'),'text-align:right')+E+
     p('<b>'+esc(v('numero'))+'</b>')+E+p('Señores')+p('<b>'+esc(v('para'))+'</b>')+(v('atencion')?p('Atención: '+esc(v('atencion'))):'')+E+
-    p('<b>Asunto: </b>'+esc(v('asunto')),'text-align:justify')+
+    p('<b>Asunto: </b>'+esc(regAsunto(v('asunto'))),'text-align:justify')+
     (refs.length?p('<b>Referencia: </b>'+refs.map((r,i)=>(refs.length>1?(i+1)+') ':'')+esc(r)).join('<br>')):'')+E+
     p('De mi mayor consideración:')+E+
     v('cuerpo').split(/\n\s*\n/).map((t,i)=>p(esc(t.trim()),(t.trim().includes('\n')?'':'text-align:justify;')+'margin-bottom:11px')+(i===0?cuadro:'')).join('')+E+
@@ -2887,7 +2886,7 @@ el('regForm').addEventListener('submit',ev=>{
     if(!p.propCod){ p.propCod=propSiguiente(); licSave(); } d.grupo=propNombre(p); }
   else d.lid='';
   d.codigo=(viejo&&viejo.tipo===d.tipo&&viejo.grupo===d.grupo&&viejo.lid===d.lid)?viejo.codigo:regCodigo(d);
-  if(d.sentido==='enviado'&&d.clase==='Carta'){ const f=el('regForm').elements; const c={para:f.para.value.trim(),atencion:f.atencion.value.trim(),ref:f.ref.value.trim(),cuerpo:f.cuerpo.value.trim(),plantilla:f.plantilla.value,ent:['ent','lev','pago'].includes(f.plantilla.value)?f.ent.value:'',items:f.plantilla.value==='cot'?f.items.value.replace(/\s+$/,''):''};
+  if(d.sentido==='enviado'&&d.clase==='Carta'){ d.asunto=regAsunto(d.asunto); const f=el('regForm').elements; const c={para:f.para.value.trim(),atencion:f.atencion.value.trim(),ref:f.ref.value.trim(),cuerpo:f.cuerpo.value.trim(),plantilla:f.plantilla.value,ent:['ent','lev','pago'].includes(f.plantilla.value)?f.ent.value:'',items:f.plantilla.value==='cot'?f.items.value.replace(/\s+$/,''):''};
     if(ev.submitter&&ev.submitter.id==='regWord'||(viejo&&viejo.carta)) d.carta=c; }
   if(viejo) Object.assign(viejo,d); else l.push(Object.assign({id:Date.now()},d));
   autosave(); const nuevo=viejo||l[l.length-1]; regInicio(); if(ev.submitter&&ev.submitter.id==='regWord')cartaADrive(nuevo.id);
