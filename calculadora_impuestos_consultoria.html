@@ -1507,7 +1507,7 @@ function lineaT(c){
     const nota=p.ent?(p.tomo!=null?'<em style="color:var(--muted)">tiempo de la entidad</em>':''):i<2||!p.prog?'':tarde?`<em>${atraso} d de atraso</em>`:p.ok&&p.real?'<em>a tiempo</em>':'';
     const k={'Levantamiento':'rev','OS / contrato':'os','Inicio del servicio':'ini','Revisión':'rev','Conformidad':'conf','Factura':'fac','Pago':'pag'}[p.t]||'ent:'+(i-2);
     return li(est,p.ok?'✓':i+1,'',v+nota,k,i&&P[i-1].ok&&p.ok?entre(P[i-1].real,p.real,P[i-1].t,p.t,'reales'):'',p.t); }).join('');
-  return `<div class="tlw"><div class="tl-f"><span class="tl-n">Programado</span><ol class="tl">${prog}</ol></div><div class="tl-f"><span class="tl-n">Real</span><ol class="tl tl-r">${real}</ol></div></div><div class="sub" style="font-size:11.5px">Haz clic en un círculo para anotar o corregir su fecha.</div><div class="tl-ed"></div>`;
+  return `<div class="tlw"><div class="tl-f"><span class="tl-n">Programado</span><ol class="tl">${prog}</ol></div><div class="tl-f"><span class="tl-n">Real</span><ol class="tl tl-r">${real}</ol></div></div><div class="sub" style="font-size:11.5px">Las fechas se anotan aquí: haz clic en un círculo.</div><div class="tl-ed"></div>`;
 }
 /* cuadro flotante de ayuda */
 { const tip=document.createElement('div');
@@ -1880,7 +1880,7 @@ function segProyecto(c,ci){
     if(totalD>0){
       const todayPct=daysB(ini,t)/totalD*100;
       const todayEl=(todayPct>=0&&todayPct<=100)?`<div class="gantt-today" style="left:${todayPct}%"></div>`:'';
-      const obsBars=ents.flatMap(({e})=>(e.observaciones||[]).map(o=>{const a=parseD(o.levInicio); const b=(a&&o.levDias!==''&&o.levDias!==undefined&&o.levDias!==null&&+o.levDias>=0)?addDays(a,+o.levDias):null; if(!a||!b||b<a)return '';
+      const obsBars=ents.flatMap(({e})=>(e.observaciones||[]).map(o=>{const a=parseD(o.levInicio||o.obsInicio); const b=(a&&o.levDias!==''&&o.levDias!==undefined&&o.levDias!==null&&+o.levDias>=0)?addDays(a,+o.levDias):null; if(!a||!b||b<a)return '';
         const p1=pos(a),p2=pos(b); return `<div class="gantt-rev" style="left:${p1}%;width:${Math.max(p2-p1,0.6)}%" title="${esc(e.desc||'Entregable')} · ${esc(o.desc||'Levantamiento')} · levantamiento ${fmtDO(a)} → ${fmtDO(b)}${o.obsInicio?' · observación '+fmtD(o.obsInicio)+'–'+fmtD(o.obsFin):''}"></div>`;})).join('');
       const marks=ents.map(({e})=>{const comp=deadline(e,ct.inicio); if(!comp)return ''; const s=entStatus(e,ct.inicio);
         return `<div class="gantt-mark" style="left:${pos(comp)}%;background:${s.c[1]}" title="${esc(e.desc)} · entrega ${fmtDO(comp)} · ${s.txt}"></div>`;}).join('');
@@ -1891,35 +1891,15 @@ function segProyecto(c,ci){
       gantt=`<div class="gantt-empty">Define la fecha de inicio y el plazo (días) del contrato para ver la línea de tiempo.</div>`;
     }
     const ecards=ents.map(({e,ei})=>{const s=entStatus(e,ct.inicio); const dl=deadline(e,ct.inicio); const ret=retrasoDias(e,ct.inicio); const entregado=!!parseD(e.fechaEnt);
+      /* las fechas se anotan en los hitos; aquí solo enlaces. Los hitos editan la última observación, por eso las anteriores conservan sus fechas */
+      const total=(e.observaciones||[]).length;
       const obs=(e.observaciones||[]).map((o,oi)=>{
-        const lI=parseD(o.levInicio), lHas=(o.levDias!==''&&o.levDias!==undefined&&o.levDias!==null);
-        const lProg=(lI&&lHas&&+o.levDias>=0)?addDays(lI,+o.levDias):null;
-        const lReal=parseD(o.levReal);
-        const lRet=lProg?(lReal?Math.max(0,daysB(lProg,lReal)):(daysB(lProg,today())>0?daysB(lProg,today()):0)):0;
-        return `
-        <div class="obs-item">
-          <div class="obs-l1">
-            <span class="ord">Observación ${oi+1} — ${esc(e.desc)||'(entregable sin nombre)'}</span>
-            <button class="del" data-act="delObs" data-c="${ci}" data-e="${ei}" data-o="${oi}" title="Quitar observación">×</button>
-          </div>
-          <div class="obs-sub">
-            <div class="obs-l2">
-              <div class="df"><label>Fecha de inicio</label><input type="date" data-c="${ci}" data-e="${ei}" data-o="${oi}" data-f="obsInicio" value="${o.obsInicio||''}"></div>
-              <div class="df"><label>Fecha final</label><input type="date" data-c="${ci}" data-e="${ei}" data-o="${oi}" data-f="obsFin" value="${o.obsFin||''}"></div>
-              <div class="df" style="flex:1;min-width:200px"><label>Enlace (URL)</label><div class="lnkrow"><input class="txt" data-c="${ci}" data-e="${ei}" data-o="${oi}" data-f="obsEnlace" value="${esc(o.obsEnlace||'')}" placeholder="https://…">${safeUrl(o.obsEnlace)?`<a class="lnk" href="${esc(safeUrl(o.obsEnlace))}" target="_blank" rel="noopener" title="Abrir">↗</a>`:''}</div></div>
-            </div>
-          </div>
-          <div class="obs-sub">
-            <div class="obs-sub-h" style="color:var(--purple)">Levantamiento de la Observación ${oi+1} <span style="text-transform:none">— ${esc(e.desc)||'(entregable sin nombre)'}</span></div>
-            <div class="obs-l2">
-              <div class="df"><label>Fecha de inicio</label><input type="date" data-c="${ci}" data-e="${ei}" data-o="${oi}" data-f="levInicio" value="${o.levInicio||''}"></div>
-              <div class="df"><label>Tiempo (días)</label><input class="txt num" style="width:84px" type="number" min="0" step="1" data-c="${ci}" data-e="${ei}" data-o="${oi}" data-f="levDias" value="${o.levDias||''}" placeholder="0"></div>
-              <div class="df"><label>Entrega programada</label><span class="dv">${lProg?fmtDO(lProg):'—'}</span></div>
-              <div class="df"><label>Entrega real</label><input type="date" data-c="${ci}" data-e="${ei}" data-o="${oi}" data-f="levReal" value="${o.levReal||''}"></div>
-              <div class="df"><label>Retraso</label><span class="dv" style="color:${lRet>0?'var(--red)':'var(--green)'}">${lRet>0?lRet+(lReal?' d':' d (en curso)'):'0'}</span></div>
-              <div class="df" style="flex:1;min-width:200px"><label>Enlace (URL)</label><div class="lnkrow"><input class="txt" data-c="${ci}" data-e="${ei}" data-o="${oi}" data-f="levEnlace" value="${esc(o.levEnlace||'')}" placeholder="https://…">${safeUrl(o.levEnlace)?`<a class="lnk" href="${esc(safeUrl(o.levEnlace))}" target="_blank" rel="noopener" title="Abrir">↗</a>`:''}</div></div>
-            </div>
-          </div>
+        const a=`data-c="${ci}" data-e="${ei}" data-o="${oi}"`;
+        const fecha=(t,k)=>`<div class="df"><label>${t}</label><input type="date" ${a} data-f="${k}" value="${o[k]||''}"></div>`;
+        const enlace=(t,k)=>`<div class="df" style="flex:1;min-width:220px"><label>${t}</label><div class="lnkrow"><input class="txt" ${a} data-f="${k}" value="${esc(o[k]||'')}" placeholder="https://…">${safeUrl(o[k])?`<a class="lnk" href="${esc(safeUrl(o[k]))}" target="_blank" rel="noopener">↗</a>`:''}</div></div>`;
+        return `<div class="obs-item">
+          <div class="obs-l1"><span class="ord">Observación ${oi+1}</span><button class="del" data-act="delObs" ${a} title="Quitar observación">×</button></div>
+          <div class="obs-l2">${oi<total-1?fecha('Recibida','obsInicio')+fecha('Levantada','levReal'):''}${enlace('Oficio de observaciones (URL)','obsEnlace')}${enlace('Levantamiento presentado (URL)','levEnlace')}</div>
         </div>`;}).join('');
       return `<div class="ecard">
         <div class="ecard-top">
@@ -1930,19 +1910,13 @@ function segProyecto(c,ci){
         <div class="ecard-dates">
           ${c.entregables.length===1?'':`<div class="df"><label>Fecha de inicio</label><input type="date" data-c="${ci}" data-e="${ei}" data-f="fechaInicio" value="${e.fechaInicio||''}"></div>
           <div class="df"><label>Tiempo de entrega (días)</label><input class="txt num" style="width:92px" type="number" min="0" step="1" data-c="${ci}" data-e="${ei}" data-f="diasEntrega" value="${e.diasEntrega||''}" placeholder="0"></div>`}
-          <div class="df"><label>Entrega comprometida</label><span class="dv">${dl?fmtDO(dl):(e.fechaInicio||ct.inicio?'—':'falta inicio')}</span></div>
-          <div class="df"><label>Entrega real</label><span class="dv">${e.fechaEnt?fmtDO(parseD(e.fechaEnt)):'se anota en la línea de tiempo'}</span></div>
-          <div class="df"><label>Días de retraso</label><span class="dv" style="color:${ret>0?'var(--red)':'var(--green)'}">${ret>0?ret+(entregado?' d':' d (en curso)'):'0'}</span></div>
-          <div class="df" style="flex:1;min-width:220px"><label>Enlace del entregable presentado (URL)</label><div class="lnkrow"><input class="txt" data-c="${ci}" data-e="${ei}" data-f="enlaceEnt" value="${esc(e.enlaceEnt||'')}" placeholder="https://…">${safeUrl(e.enlaceEnt)?`<a class="lnk" href="${esc(safeUrl(e.enlaceEnt))}" target="_blank" rel="noopener" title="Abrir">↗</a>`:''}</div></div>
+          <div class="df" style="flex:1;min-width:220px"><label>Enlace del entregable presentado (URL)</label><div class="lnkrow"><input class="txt" data-c="${ci}" data-e="${ei}" data-f="enlaceEnt" value="${esc(e.enlaceEnt||'')}" placeholder="https://…">${safeUrl(e.enlaceEnt)?`<a class="lnk" href="${esc(safeUrl(e.enlaceEnt))}" target="_blank" rel="noopener">↗</a>`:''}</div></div>
         </div>
         ${reqBloque(e,ci,ei,dl)}
         <div class="obs">
           <div class="obs-h">Revisión por cliente</div>
           ${obs||'<div style="font-size:11.5px;color:var(--muted);margin-bottom:7px">Sin observaciones registradas.</div>'}
           <button class="addmini" data-act="addObs" data-c="${ci}" data-e="${ei}">+ Observación</button>
-          <div class="conf-row"><span>Conformidad del cliente:</span> <input type="checkbox" data-act="askConf" data-c="${ci}" data-e="${ei}" ${parseD(e.conformidad)?'checked':''} title="Dar o quitar conformidad"> ${parseD(e.conformidad)
-            ? `<span class="chip" style="background:var(--green-soft);color:var(--green)">Conforme · ${fmtDO(parseD(e.conformidad))}</span><button class="addmini" data-act="confirmConf" data-c="${ci}" data-e="${ei}">cambiar fecha</button>`
-            : `<span style="color:var(--muted)">pendiente — marca la casilla para dar conformidad</span>`}<input type="date" class="confdate" data-c="${ci}" data-e="${ei}" data-f="conformidad" value="${e.conformidad||''}" style="display:none"></div>
           <div class="lnkrow" style="margin-top:8px;max-width:520px"><span style="font-size:12.5px;color:var(--muted);white-space:nowrap">Entregable aprobado (URL):</span><input class="txt" data-c="${ci}" data-e="${ei}" data-f="enlaceAprob" value="${esc(e.enlaceAprob||'')}" placeholder="https://…">${safeUrl(e.enlaceAprob)?`<a class="lnk" href="${esc(safeUrl(e.enlaceAprob))}" target="_blank" rel="noopener" title="Abrir">↗</a>`:''}</div>
         </div>
       </div>`;}).join('');
