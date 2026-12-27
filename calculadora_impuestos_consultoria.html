@@ -731,6 +731,10 @@
         <label style="flex:1;min-width:220px">Señores<br><input class="txt" name="para" style="width:100%"></label>
         <label style="flex:1;min-width:220px">Atención<br><input class="txt" name="atencion" style="width:100%"></label>
         <label style="flex:1 1 100%">Referencia (una por línea)<br><textarea class="txt" name="ref" rows="2" style="width:100%"></textarea></label>
+        <div style="flex:1 1 100%;display:flex;flex-direction:column;gap:5px;padding:8px 10px;border:1px dashed var(--hair);border-radius:8px">
+          <label>Tu idea (en tus palabras) para que la IA redacte el texto<br><textarea class="txt" id="regIdea" rows="2" style="width:100%" placeholder="Ej.: pido la constancia de prestación de Cocachacra porque la necesito para licitar"></textarea></label>
+          <span><button class="tbtn" type="button" id="regIA">✨ Redactar</button> <button class="tbtn hidden" type="button" id="regIADes">Volver a mi texto</button> <span id="regIAEst" role="status" style="font-size:12px;color:var(--muted)"></span></span>
+        </div>
         <label style="flex:1 1 100%">Texto de la carta (deja una línea en blanco entre párrafos)<br><textarea class="txt" name="cuerpo" rows="7" style="width:100%"></textarea></label>
         <label id="regItems" class="hidden" style="flex:1 1 100%">Cuadro de insumos (copia las celdas en Excel y pégalas aquí; columnas: código, descripción, unidad, cantidad)<br><textarea class="txt" name="items" rows="6" style="width:100%;white-space:pre"></textarea></label>
       </div>
@@ -2778,6 +2782,25 @@ function regPintar(){
       return `<tr><td class="l" style="white-space:nowrap">${d.fecha?fmtD(d.fecha):'—'}</td><td class="l">${d.sentido==='enviado'?'↗ Enviado':'↘ Recibido'}</td><td class="l"><b>${esc(d.numero)}</b><br><span style="color:var(--muted)">${esc(d.asunto)}</span></td><td class="l" style="white-space:nowrap">${v?'vence '+fmtDO(v):''}</td><td class="l">${d.estado==='pendiente'?'<b style="color:var(--gold)">Pendiente</b>':'Atendido'}</td><td class="l" style="white-space:nowrap">${safeUrl(d.enlace)?`<a class="lnk" href="${esc(safeUrl(d.enlace))}" target="_blank" rel="noopener">↗</a> `:''}${d.carta?`<button type="button" class="tbtn" data-dword="${d.id}">Word</button> <button type="button" class="tbtn" data-ddrv="${d.id}">Drive</button> `:''}<button type="button" class="tbtn" data-ded="${d.id}">Editar</button> <button type="button" class="del" data-ddel="${d.id}" title="Borrar">×</button></td></tr>`; }).join('')
   }</tbody></table></div></div>`).join('')||'<p class="hint">Aún no hay documentos registrados.</p>';
 }
+/* redacción con IA: la clave de la API vive en Supabase (función «redactar»), nunca aquí */
+let iaAntes='';
+el('regIA').addEventListener('click',async()=>{
+  const f=el('regForm').elements, est=el('regIAEst'), b=el('regIA'), idea=el('regIdea').value.trim();
+  if(!idea){ est.textContent='Escribe primero tu idea.'; el('regIdea').focus(); return; }
+  b.disabled=true; est.textContent='Redactando…';
+  try{
+    const c=sbCfg(), tok=await authToken(); if(!c||!tok) throw new Error('Vuelve a ingresar a la app');
+    const v=n=>f[n]?f[n].value.trim():'';
+    const r=await fetch(c.url+'/functions/v1/redactar',{method:'POST',headers:{apikey:c.key,Authorization:'Bearer '+tok,'Content-Type':'application/json'},
+      body:JSON.stringify({idea,asunto:v('asunto'),para:v('para'),atencion:v('atencion'),ref:v('ref'),cuerpo:v('cuerpo')})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok||!j.cuerpo) throw new Error(j.error||(r.status===404?'La función «redactar» aún no está instalada en Supabase':'Error '+r.status));
+    iaAntes=f.cuerpo.value; f.cuerpo.value=j.cuerpo; f.cuerpo.dispatchEvent(new Event('input',{bubbles:true}));
+    el('regIADes').classList.remove('hidden'); est.textContent='Listo. Revísalo antes de guardar.';
+  }catch(e){ est.textContent=e.message==='Failed to fetch'?'No se pudo conectar. Revisa que la función «redactar» esté instalada.':e.message; }
+  finally{ b.disabled=false; }
+});
+el('regIADes').addEventListener('click',()=>{ const f=el('regForm').elements; f.cuerpo.value=iaAntes; f.cuerpo.dispatchEvent(new Event('input',{bubbles:true})); el('regIADes').classList.add('hidden'); el('regIAEst').textContent=''; });
 const REG_LIBRES=['numero','asunto','para','atencion','ref','cuerpo','items'];
 el('regForm').addEventListener('input',ev=>{ if(REG_LIBRES.includes(ev.target.name)) ev.target.dataset.auto=ev.target.value?'0':'1'; else regAjustar(); });
 el('regForm').addEventListener('change',ev=>{ const f=el('regForm').elements;
