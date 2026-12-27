@@ -1552,7 +1552,7 @@ function renderC(){
         <button class="del" data-act="delC" data-c="${ci}" title="Eliminar consultoría">×</button>
       </div>
       <div class="sub" style="font-size:11.5px;padding:4px 14px 0">${gestionLista(c)?'<span style="color:var(--green);font-weight:600">✓ En ② Experiencia</span> · todos los entregables tienen conformidad':'Pasará sola a ② Experiencia cuando todos sus entregables tengan fecha de conformidad'}</div>
-      ${lineaT(c)}<details class="gd" data-gd="${esc(c.id)}"${gOpen.has(String(c.id))?' open':''}><summary>Ver o editar datos, entregables y costos</summary>
+      ${lineaT(c)}<div style="padding:2px 14px">${c.entregables.map((e,ei)=>reqBloque(e,ci,ei,deadline(e,ctIni),'Contenido · '+(esc(e.desc)||'Entregable '+(ei+1)))).join('')}</div><details class="gd" data-gd="${esc(c.id)}"${gOpen.has(String(c.id))?' open':''}><summary>Ver o editar datos, entregables y costos</summary>
       <div class="ccard-b">
         <div class="cmeta" style="border-bottom:1px dotted var(--hair);margin-bottom:10px;padding-bottom:10px">
           <div class="mf"><label>Contrato N°</label><input class="cnum" data-c="${ci}" data-f="contrato.numero" value="${esc(ct.numero||'')}" placeholder="—"></div>
@@ -1665,14 +1665,19 @@ function plResumen(c,ct,ini,dias,fin,total,cobrado){
 function cTitulo(c){ return `<div style="font-weight:700;font-size:14.5px">${esc(c.nombre||'(sin nombre)')}</div>`; }
 /* ---------- Lo que pide la orden / TDR en cada entregable ---------- */
 const reqDraft={}, reqMsg={}, reqFile={};
-function reqBloque(e,ci,ei,dl){
+const REQ_EST={falta:['Falta','var(--red)'],curso:['En elaboración','var(--gold)'],listo:['Listo','var(--green)']};
+const reqEst=x=>x.ok?'listo':x.st==='curso'?'curso':'falta';
+/* avance: listo vale 1, en elaboración la mitad */
+const reqPct=l=>l.length?Math.round(l.reduce((s,x)=>s+(x.ok?1:x.st==='curso'?.5:0),0)/l.length*100):0;
+function reqBloque(e,ci,ei,dl,titulo){
   const l=e.requisitos||[], ok=l.filter(x=>x.ok).length, a=`data-c="${ci}" data-e="${ei}"`, q=dl?daysB(today(),dl):null;
-  const falta=l.length-ok, alerta=falta&&!parseD(e.fechaEnt)&&q!==null&&q<=7;
+  const falta=l.length-ok, alerta=falta&&!parseD(e.fechaEnt)&&q!==null&&q<=7, pct=reqPct(l);
   return `<div class="obs">
-    <div class="obs-h">Lo que piden (orden / TDR)${l.length?' · '+ok+' de '+l.length+' listo':''}</div>
+    <div class="obs-h">${titulo||'Contenido del entregable'}${dl?' · vence '+fmtDO(dl):''}${l.length?' · '+pct+' % ('+ok+' de '+l.length+' listo)':''}</div>
+    ${l.length?`<div style="height:7px;background:var(--hair);border-radius:4px;overflow:hidden;margin-bottom:8px"><div style="height:100%;width:${pct}%;background:var(--green)"></div></div>`:'<div class="hint" style="margin-bottom:6px">Anota las partes que pide la orden: memoria, metrados, presupuesto, planos…</div>'}
     ${alerta?`<div style="color:var(--red);font-weight:600;font-size:12.5px;margin-bottom:6px">Falta${falta>1?'n':''} ${falta} y ${q<0?'la entrega venció hace '+(-q)+' d':q===0?'la entrega es hoy':'quedan '+q+' d'}</div>`:''}
-    ${l.map(x=>`<div style="display:flex;gap:8px;align-items:flex-start;font-size:13px;padding:2px 0"><input type="checkbox" data-req="ok" ${a} data-id="${esc(x.id)}"${x.ok?' checked':''}><span style="flex:1;${x.ok?'color:var(--muted);text-decoration:line-through':''}">${esc(x.t)}</span><button type="button" class="del" data-req="del" ${a} data-id="${esc(x.id)}" title="Quitar">×</button></div>`).join('')||'<div style="font-size:11.5px;color:var(--muted)">Aún no está cargado lo que piden.</div>'}
-    <div class="lnkrow" style="margin-top:6px;max-width:640px"><input class="txt" data-req="new" ${a} placeholder="Escribe algo que piden y presiona Enter"><button type="button" class="addmini" data-req="add" ${a}>+ Agregar</button></div>
+    ${l.map((x,i)=>{ const k=reqEst(x); return `<div style="display:flex;gap:8px;align-items:center;font-size:13px;padding:3px 0;border-bottom:1px dotted var(--hair)"><span style="color:var(--muted);min-width:18px">${i+1}.</span><span style="flex:1">${esc(x.t)}</span><select class="sl" data-req="st" ${a} data-id="${esc(x.id)}" style="color:${REQ_EST[k][1]};font-weight:600;width:auto">${Object.entries(REQ_EST).map(([v,d])=>`<option value="${v}"${v===k?' selected':''}>${d[0]}</option>`).join('')}</select><button type="button" class="del" data-req="del" ${a} data-id="${esc(x.id)}" title="Quitar">×</button></div>`; }).join('')}
+    <div class="lnkrow" style="margin-top:6px;max-width:640px"><input class="txt" data-req="new" ${a} placeholder="Escribe una parte y presiona Enter"><button type="button" class="addmini" data-req="add" ${a}>+ Agregar</button></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;font-size:12px"><span>O léelo de la orden o TDR:</span><input type="file" data-req="file" ${a} accept=".pdf,.doc,.docx,.txt,.jpg,.jpeg,.png"><button type="button" class="addmini" data-req="leer" ${a}>Leer documento</button></div>
     ${reqMsg[e.id]?`<div class="hint" style="margin-top:4px">${esc(reqMsg[e.id])}</div>`:''}
     ${reqDraft[e.id]!=null?`<div style="margin-top:6px;font-size:12px">Revisa la propuesta: una línea por cada cosa que piden. Borra o corrige lo que sobre.<textarea class="txt" data-req="draft" ${a} rows="10" style="width:100%">${esc(reqDraft[e.id])}</textarea>
@@ -1708,27 +1713,30 @@ async function reqLeerArchivo(file){
 const reqEnt=t=>state.consultancies[+t.dataset.c].entregables[+t.dataset.e];
 function reqSumar(e,textos){ const l=e.requisitos||(e.requisitos=[]);
   textos.map(t=>t.trim()).filter(Boolean).forEach((t,i)=>l.push({id:Date.now()+'-'+i+'-'+l.length,t,ok:false})); }
-el('pwrap').addEventListener('change',ev=>{ const t=ev.target, k=t.dataset.req; if(!k) return; const e=reqEnt(t);
-  if(k==='ok'){ const x=(e.requisitos||[]).find(z=>z.id===t.dataset.id); if(x){ x.ok=t.checked; renderPlazos(); } }
+function reqPinta(){ renderC(); renderPlazos(); autosave(); }
+['pwrap','cwrap'].forEach(id=>{ const w=el(id);
+w.addEventListener('change',ev=>{ const t=ev.target, k=t.dataset.req; if(!k) return; const e=reqEnt(t);
+  if(k==='st'){ const x=(e.requisitos||[]).find(z=>z.id===t.dataset.id); if(x){ x.st=t.value; x.ok=t.value==='listo'; reqPinta(); } }
   else if(k==='file'){ reqFile[e.id]=t.files[0]; gmScript().catch(()=>{}); }
 });
-el('pwrap').addEventListener('input',ev=>{ const t=ev.target; if(t.dataset.req==='draft') reqDraft[reqEnt(t).id]=t.value; });
-el('pwrap').addEventListener('keydown',ev=>{ const t=ev.target; if(t.dataset.req!=='new'||ev.key!=='Enter') return; ev.preventDefault();
-  if(t.value.trim()){ reqSumar(reqEnt(t),[t.value]); const c=t.dataset.c, n=t.dataset.e; renderPlazos(); const s=el('pwrap').querySelector('[data-req="new"][data-c="'+c+'"][data-e="'+n+'"]'); if(s) s.focus(); } });
-el('pwrap').addEventListener('click',async ev=>{ const b=ev.target.closest('button[data-req]'); if(!b) return; const k=b.dataset.req, e=reqEnt(b);
-  if(k==='add'){ const i=b.parentNode.querySelector('input'); if(i.value.trim()){ reqSumar(e,[i.value]); renderPlazos(); } }
-  else if(k==='del'){ const x=(e.requisitos||[]).find(z=>z.id===b.dataset.id); if(x&&confirm('¿Quitar «'+x.t.slice(0,80)+'» de la lista?')){ e.requisitos=e.requisitos.filter(z=>z!==x); renderPlazos(); } }
-  else if(k==='usar'){ reqSumar(e,(reqDraft[e.id]||'').split('\n')); delete reqDraft[e.id]; delete reqMsg[e.id]; renderPlazos(); }
-  else if(k==='cerrar'){ delete reqDraft[e.id]; delete reqMsg[e.id]; renderPlazos(); }
+w.addEventListener('input',ev=>{ const t=ev.target; if(t.dataset.req==='draft') reqDraft[reqEnt(t).id]=t.value; });
+w.addEventListener('keydown',ev=>{ const t=ev.target; if(t.dataset.req!=='new'||ev.key!=='Enter') return; ev.preventDefault();
+  if(t.value.trim()){ reqSumar(reqEnt(t),[t.value]); const c=t.dataset.c, n=t.dataset.e; reqPinta(); const s=w.querySelector('[data-req="new"][data-c="'+c+'"][data-e="'+n+'"]'); if(s) s.focus(); } });
+w.addEventListener('click',async ev=>{ const b=ev.target.closest('button[data-req]'); if(!b) return; const k=b.dataset.req, e=reqEnt(b);
+  if(k==='add'){ const i=b.parentNode.querySelector('input'); if(i.value.trim()){ reqSumar(e,[i.value]); reqPinta(); } }
+  else if(k==='del'){ const x=(e.requisitos||[]).find(z=>z.id===b.dataset.id); if(x&&confirm('¿Quitar «'+x.t.slice(0,80)+'» de la lista?')){ e.requisitos=e.requisitos.filter(z=>z!==x); reqPinta(); } }
+  else if(k==='usar'){ reqSumar(e,(reqDraft[e.id]||'').split('\n')); delete reqDraft[e.id]; delete reqMsg[e.id]; reqPinta(); }
+  else if(k==='cerrar'){ delete reqDraft[e.id]; delete reqMsg[e.id]; reqPinta(); }
   else if(k==='leer'){ const file=reqFile[e.id];
-    if(!file){ reqMsg[e.id]='Primero elige el archivo de la orden o del TDR.'; renderPlazos(); return; }
+    if(!file){ reqMsg[e.id]='Primero elige el archivo de la orden o del TDR.'; reqPinta(); return; }
     reqMsg[e.id]='Leyendo «'+file.name+'»… puede tardar un minuto.'; b.disabled=true;
-    const p=reqLeerArchivo(file); renderPlazos();
+    const p=reqLeerArchivo(file); reqPinta();
     try{ const texto=await p, items=reqExtraer(texto);
       reqDraft[e.id]=items.length?items.join('\n'):texto.replace(/\n\s*\n+/g,'\n').trim();
       reqMsg[e.id]=items.length?'Encontré la parte de entregables. Revísala antes de agregarla.':'No ubiqué la parte de entregables: te dejo el texto completo para que te quedes solo con lo que piden.';
     }catch(err){ reqMsg[e.id]='No se pudo leer: '+err.message; }
-    delete reqFile[e.id]; renderPlazos(); }
+    delete reqFile[e.id]; reqPinta(); }
+});
 });
 function renderPlazos(){
   const t=today();
