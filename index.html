@@ -1028,7 +1028,7 @@
             <th class="l" style="width:96px">Tipo</th>
             <th class="l">Descripción</th>
             <th class="l" style="width:180px" title="Deja «General» si no es de ningún proyecto">Consultoría</th>
-            <th style="width:64px">Mes</th>
+            <th style="width:140px">Mes y año</th>
             <th style="width:120px">Monto</th>
             <th class="l" style="width:170px">Comprobante / IGV</th>
             <th style="width:28px"></th>
@@ -1581,7 +1581,7 @@ function renderC(){
       <td><button class="del" data-act="delE" data-c="${ci}" data-e="${ei}" title="Quitar">×</button></td></tr>`;}).join('');
     const cost=c.costos.map((k,ki)=>`<tr>
       <td class="l"><input class="txt" data-c="${ci}" data-k="${ki}" data-f="desc" value="${esc(k.desc)}" placeholder="Costo directo"></td>
-      <td>${mesSel(k.mes,`data-c="${ci}" data-k="${ki}" data-f="mes"`)}</td>
+      <td style="white-space:nowrap">${mesSel(k.mes,`data-c="${ci}" data-k="${ki}" data-f="mes"`)} ${anioSel(k.anio,`data-c="${ci}" data-k="${ki}"`)}</td>
       <td><div class="cell"><span class="pp">S/</span><input type="text" inputmode="decimal" class="money-inp" data-c="${ci}" data-k="${ki}" data-f="monto" value="${fmtMoney(k.monto)}"></div></td>
       <td class="l">${compSel(k.comp||'Factura',`data-c="${ci}" data-k="${ki}" data-f="comp"`)}</td>
       <td><button class="del" data-act="delK" data-c="${ci}" data-k="${ki}" title="Quitar">×</button></td></tr>`).join('');
@@ -1612,7 +1612,7 @@ function renderC(){
         <p class="note" style="margin-top:6px">El <b>estado</b> se calcula solo según el seguimiento de fechas. Al marcar <b>Facturado</b> se abre la <b>fecha de la factura</b> (por defecto hoy): de ahí sale el <b>mes tributario</b> del IGV. Marca <b>Cobrado</b> cuando el cliente paga. Ambas casillas alimentan la «Cartera y caja» del tablero (conforme, facturado, cobrado y por cobrar).</p>
         <button class="addmini" data-act="addE" data-c="${ci}">+ Entregable</button>
         <div class="sub-lbl">Costos directos / subcontratos</div>
-        <table class="t"><thead><tr><th class="l">Descripción</th><th style="width:64px">Mes</th><th style="width:120px" title="Lo que pagas; para Factura incluye IGV">Monto (total)</th><th class="l" style="width:175px">Comprobante</th><th style="width:28px"></th></tr></thead><tbody>${cost}</tbody></table>
+        <table class="t"><thead><tr><th class="l">Descripción</th><th style="width:140px">Mes y año</th><th style="width:120px" title="Lo que pagas; para Factura incluye IGV">Monto (total)</th><th class="l" style="width:175px">Comprobante</th><th style="width:28px"></th></tr></thead><tbody>${cost}</tbody></table>
         <p class="note" style="margin-top:6px">Pon el <b>monto total</b> de cada costo (lo que efectivamente pagas). Según el comprobante: <b>Factura</b> → incluye IGV, y ese IGV es <b>crédito fiscal</b> (se descuenta de tu IGV a pagar), por lo que solo el <b>neto</b> resta a tu utilidad. <b>Recibo por honorarios</b> → sin IGV, va completo (si supera S/ 1,500 retienes 8% de 4ta). <b>Otro / sin crédito</b> → va completo y no recuperas IGV.</p>
         <button class="addmini" data-act="addK" data-c="${ci}">+ Costo / subcontrato</button>
       </div></details><details class="gd seg" data-pd="${esc(c.id)}"${pOpen.has(String(c.id))?' open':''}><summary>Seguimiento: cronograma, observaciones y conformidad</summary><div class="ccard-b">${sg.det}</div></details><details class="gd seg" data-pd="${esc(c.id)}-f"${pOpen.has(c.id+'-f')?' open':''}><summary>Factura y cobro — ${sg.fac.est}</summary><div class="ccard-b">${sg.fac.det}</div></details></div></div>`);
@@ -1624,6 +1624,10 @@ function renderC(){
 /* ---------- render general ---------- */
 /* costos de un proyecto: los de su tarjeta más los egresos de «Otros movimientos» asignados a él */
 const costosDe=c=>[...c.costos,...state.general.filter(g=>g.tipo==='egreso'&&String(g.cid||'')===String(c.id))];
+/* año junto al mes; las filas antiguas quedan sin año hasta que se elija */
+function anioSel(v,attrs){ const h=new Date().getFullYear(); let o='<option value="">Año</option>';
+  for(let a=2024;a<=h+2;a++) o+='<option'+(String(v||'')===String(a)?' selected':'')+'>'+a+'</option>';
+  return '<select class="sl" data-f="anio" title="Año" '+attrs+'>'+o+'</select>'; }
 function renderG(){
   const b=el('gbody'); b.innerHTML='';
   state.general.forEach((g,gi)=>{
@@ -1634,7 +1638,7 @@ function renderG(){
       <td class="l"><select class="sl" data-g="${gi}" data-f="tipo"><option value="ingreso"${g.tipo==='ingreso'?' selected':''}>Ingreso</option><option value="egreso"${g.tipo==='egreso'?' selected':''}>Egreso</option></select></td>
       <td class="l"><input class="txt" data-g="${gi}" data-f="desc" value="${esc(g.desc)}" placeholder="Descripción"></td>
       <td class="l"><select class="sl" data-g="${gi}" data-f="cid" style="width:180px"><option value="">General</option>${state.consultancies.map((c,i)=>`<option value="${esc(c.id)}"${String(g.cid||'')===String(c.id)?' selected':''} title="${esc(c.nombre)}">${esc('Proyecto '+(i+1)+' · '+(regOS(c)?'OS '+regOS(c):c.nombre||''))}</option>`).join('')}</select></td>
-      <td>${mesSel(g.mes,`data-g="${gi}" data-f="mes"`)}</td>
+      <td style="white-space:nowrap">${mesSel(g.mes,`data-g="${gi}" data-f="mes"`)} ${anioSel(g.anio,`data-g="${gi}"`)}</td>
       <td><div class="cell"><span class="pp">S/</span><input type="text" inputmode="decimal" class="money-inp" data-g="${gi}" data-f="monto" value="${fmtMoney(g.monto)}"></div></td>
       <td class="l">${right}</td>
       <td><button class="del" data-act="delG" data-g="${gi}" title="Quitar">×</button></td></tr>`);
@@ -2412,7 +2416,7 @@ document.addEventListener('click',e=>{
   }
   else if(a==='addObs'){const en=state.consultancies[ci].entregables[+e.target.dataset.e]; en.observaciones=en.observaciones||[]; en.observaciones.push({id:nid(),desc:'',obsInicio:'',obsFin:'',obsEnlace:'',levInicio:'',levDias:'',levReal:'',levEnlace:''}); renderPlazos();}
   else if(a==='delObs'){const en=state.consultancies[ci].entregables[+e.target.dataset.e]; en.observaciones.splice(+e.target.dataset.o,1); renderPlazos();}
-  else if(a==='addK'){state.consultancies[ci].costos.push({id:nid(),desc:'',mes:'',monto:0,comp:'Factura'});renderC();paint();}
+  else if(a==='addK'){state.consultancies[ci].costos.push({id:nid(),desc:'',mes:'',anio:new Date().getFullYear(),monto:0,comp:'Factura'});renderC();paint();}
   else if(a==='delK'){state.consultancies[ci].costos.splice(+e.target.dataset.k,1);renderC();paint();}
   else if(a==='delG'){state.general.splice(+e.target.dataset.g,1);renderG();paint();}
 });
@@ -2423,7 +2427,7 @@ function addContract(){
 }
 el('addC').addEventListener('click',addContract);
 el('addG').addEventListener('click',()=>{
-  state.general.push({id:nid(),tipo:'egreso',desc:'',mes:'',monto:0,comp:'Factura',igv:true});renderG();paint();
+  state.general.push({id:nid(),tipo:'egreso',desc:'',mes:'',anio:new Date().getFullYear(),monto:0,comp:'Factura',igv:true});renderG();paint();
 });
 ['pIgv','pDet','pRenta','pRet','pRetMin','pUit','pLim','pT1','pT2'].forEach(id=>el(id).addEventListener('input',paint));
 
