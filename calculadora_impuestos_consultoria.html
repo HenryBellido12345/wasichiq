@@ -1707,7 +1707,7 @@ function reqGantt(e,ci,ei,a){
     const barra=p?'<span title="Del '+dia(p.ini)+' al '+dia(p.fin)+'" style="position:absolute;left:'+pos(p.ini)+';width:'+pos(p.fin-p.ini)+';'+(h?'top:7px;height:6px;background:var(--ink,#222)':'top:4px;height:12px;border-radius:3px;background:'+REQ_EST[k][1])+(tarde?';outline:2px solid var(--red)':'')+'"></span>':'';
     const b=(acc,t,s)=>'<button type="button" data-req="'+acc+'" '+a+' data-id="'+id+'" title="'+t+'" style="'+bt+'">'+s+'</button>';
     return '<div style="'+cols+';height:21px;border-bottom:1px dotted var(--hair);'+(reqNiv(x)===1?'font-weight:700':'')+'"><span style="color:var(--muted)">'+A.cod[x.id]+'</span>'
-      +'<span title="'+esc(x.t)+'" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'+(reqNiv(x)===2?'padding-left:16px':'')+'">'+esc(x.t)+'</span>'
+      +'<input data-req="nom" '+a+' data-id="'+id+'" value="'+esc(x.t)+'" title="'+esc(x.t)+'" style="font:inherit;color:inherit;width:100%;height:18px;border:1px solid transparent;border-radius:4px;background:transparent;text-overflow:ellipsis;padding:0 2px 0 '+(reqNiv(x)===2?'16px':'2px')+'">'
       +(h?'<span style="text-align:center">'+(p?p.fin-p.ini:'')+'</span>':'<input data-req="dias" '+a+' data-id="'+id+'" value="'+(+x.dias>0?+x.dias:'')+'" inputmode="numeric" style="'+inp+'">')
       +'<input data-req="dep" '+a+' data-id="'+id+'" value="'+deps+'" placeholder="—" style="'+inp+'">'
       +'<span style="position:relative;height:20px">'+linea+barra+'</span>'
@@ -1762,17 +1762,24 @@ async function reqLeerArchivo(file){
 const reqEnt=t=>state.consultancies[+t.dataset.c].entregables[+t.dataset.e];
 function reqSumar(e,textos){ const l=e.requisitos||(e.requisitos=[]);
   textos.map(t=>t.trim()).filter(Boolean).forEach((t,i)=>l.push({id:Date.now()+'-'+i+'-'+l.length,t,ok:false,nivel:l.length?reqNiv(l[l.length-1]):1})); }
-function reqPinta(){ renderC(); renderPlazos(); autosave(); }
+/* al redibujar, el cursor se queda en la casilla donde está el usuario */
+function reqPinta(){ const f=document.activeElement, d=f&&f.dataset&&f.dataset.req?f.dataset:null, w=d&&f.closest('#cwrap,#pwrap');
+  const s=w?'[data-req="'+d.req+'"][data-c="'+d.c+'"][data-e="'+d.e+'"]'+(d.id?'[data-id="'+d.id+'"]':''):'';
+  renderC(); renderPlazos(); autosave();
+  const n=s&&w.querySelector(s); if(n){ n.focus({preventScroll:true}); if(n.select&&n.type!=='file') n.select(); } }
 ['pwrap','cwrap'].forEach(id=>{ const w=el(id);
 w.addEventListener('change',ev=>{ const t=ev.target, k=t.dataset.req; if(!k) return; const e=reqEnt(t);
-  if(k==='dias'||k==='dep'){ const l=e.requisitos||[], x=l.find(z=>z.id===t.dataset.id); if(x){
+  if(k==='nom'){ const x=(e.requisitos||[]).find(z=>z.id===t.dataset.id); if(x){ x.t=t.value.trim()||x.t; setTimeout(reqPinta); } }
+  else if(k==='dias'||k==='dep'){ const l=e.requisitos||[], x=l.find(z=>z.id===t.dataset.id); if(x){
       if(k==='dias') x.dias=Math.max(0,parseInt(t.value,10)||0);
       else { const A=reqArbol(l); x.dep=[]; (t.value.match(/\d+(\.\d+)?/g)||[]).forEach(n=>{ const z=l.find(q=>A.cod[q.id]===n); if(!z||z===x||x.dep.includes(z.id)) return; x.dep.push(z.id); if(reqCircular(l,x)) x.dep.pop(); }); }
-      reqPinta(); } }
+      setTimeout(reqPinta); } }
   else if(k==='st'){ const x=(e.requisitos||[]).find(z=>z.id===t.dataset.id); if(x){ x.st=t.value; x.ok=t.value==='listo'; reqPinta(); } }
   else if(k==='file'){ reqFile[e.id]=t.files[0]; gmScript().catch(()=>{}); }
 });
 w.addEventListener('input',ev=>{ const t=ev.target; if(t.dataset.req==='draft') reqDraft[reqEnt(t).id]=t.value; });
+w.addEventListener('keydown',ev=>{ const t=ev.target, q=t.dataset.req; if(ev.key!=='Enter'||!['nom','dias','dep'].includes(q)) return; ev.preventDefault();
+  const l=[...t.closest('.obs').querySelectorAll('[data-req="'+q+'"]')], n=l[l.indexOf(t)+1]; if(n){ n.focus(); n.select(); } else t.blur(); });
 w.addEventListener('keydown',ev=>{ const t=ev.target; if(t.dataset.req!=='new'||ev.key!=='Enter') return; ev.preventDefault();
   if(t.value.trim()){ reqSumar(reqEnt(t),[t.value]); const c=t.dataset.c, n=t.dataset.e; reqPinta(); const s=w.querySelector('[data-req="new"][data-c="'+c+'"][data-e="'+n+'"]'); if(s) s.focus(); } });
 w.addEventListener('click',async ev=>{ const b=ev.target.closest('button[data-req]'); if(!b) return; const k=b.dataset.req, e=reqEnt(b);
