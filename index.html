@@ -2753,9 +2753,13 @@ function regTexto(m,c,os){
   const of=busca?regs().filter(x=>x.sentido==='recibido'&&x.tipo==='OS'&&String(x.cid)===String(c.id)&&busca.test(x.asunto||'')).sort((a,b)=>(a.fecha||'').localeCompare(b.fecha||'')).pop():null;
   const ini='Me dirijo a usted con un cordial saludo, y a la vez hago de su conocimiento que, en cumplimiento de la orden de servicio de la referencia, ';
   const fin='\n\nSin otro particular, quedo a su disposición y me despido con las expresiones de mi mayor consideración.';
+  /* solicitud de pago: redacción fijada por el usuario en las cartas 026 y 027 */
+  const conf=es.length>1?(es[i]||{}).conformidad:(es[0]||{}).conformidad, nom=(c.nombre||'').trim();
+  const pago='Me dirijo a usted para saludarlo cordialmente y solicitar el pago del '+ent+' del '+(/^servicio/i.test(nom)?'':'servicio ')+nom+', correspondiente a la '+(os?'Orden de Servicio N° '+os:'orden de servicio de la referencia')+'.'+
+    '\n\nAl respecto, habiéndose otorgado la conformidad del servicio con fecha '+(parseD(conf)?fDoc(conf):'[completar: fecha de la conformidad]')+', agradeceré disponer el trámite de pago respectivo. La factura correspondiente se adjuntará una vez que sea solicitada.'+
+    '\n\nSin otro particular, hago propicia la ocasión para expresarle las muestras de mi especial consideración.';
   return { asunto:T[0]+(c.nombre?': '+c.nombre:''), ref:[os?'Orden de Servicio N° '+os:'',of?of.numero:''].filter(Boolean).join('\n'),
-    cuerpo:(m==='pago'?'Me dirijo a usted con un cordial saludo y, habiendo cumplido con la prestación de la orden de servicio de la referencia, solicito el pago correspondiente al '+ent+', para lo cual adjunto el comprobante de pago respectivo.'
-      :m==='copias'?ini+'se hace entrega de '+T[1]+'.'
+    cuerpo:m==='pago'?pago:(m==='copias'?ini+'se hace entrega de '+T[1]+'.'
       :ini+'se remite '+T[1]+', el cual puede ser visualizado a través del siguiente enlace:\n[pega aquí el enlace de Drive]')+fin };
 }
 function regAjustar(){
@@ -2828,7 +2832,7 @@ function regVista(){
     (refs.length?p('<b>Referencia: </b>'+refs.map((r,i)=>(refs.length>1?(i+1)+') ':'')+esc(r)).join('<br>')):'')+E+
     p('De mi mayor consideración:')+E+
     v('cuerpo').split(/\n\s*\n/).map((t,i)=>p(esc(t.trim()),(t.trim().includes('\n')?'':'text-align:justify;')+'margin-bottom:11px')+(i===0?cuadro:'')).join('')+E+
-    p('Atentamente,')+E+E+E+p('_____________________________')+p('Gerente General')+
+    p('Atentamente,')+E+E+E+p('_____________________________')+(state.firmante?p(esc(state.firmante)):'')+p('Gerente General')+
     '<div class="rv-pie">Ingeniería que resuelve</div>';
   const hoja=el('regHoja'), ancho=el('regVistaMarco').clientWidth;
   if(ancho) hoja.style.zoom=Math.min(1.15,ancho/794);
@@ -4493,7 +4497,7 @@ function cartaDocx(d){
     (refs.length?P([{t:'Referencia: ',b:true},{t:refs.length>1?refs.map((r,i)=>(i+1)+') '+r).join('\n'):refs[0]}]):'')+E+
     P('De mi mayor consideración:')+E+
     (c.cuerpo||'').split(/\n\s*\n/).map((t,i)=>P(t.trim(),{just:!t.trim().includes('\n'),after:160})+(i===0?cartaCuadro(c.items):'')).join('')+E+
-    P('Atentamente,',{keep:true})+P('',{keep:true})+P('',{keep:true})+P('',{keep:true})+P('_____________________________',{keep:true})+P('Gerente General');
+    P('Atentamente,',{keep:true})+P('',{keep:true})+P('',{keep:true})+P('',{keep:true})+P('_____________________________',{keep:true})+(state.firmante?P(state.firmante,{keep:true}):'')+P('Gerente General');
   const doc=`${XML}<w:document ${NS}><w:body>${body}<w:sectPr><w:headerReference w:type="default" r:id="rId2"/><w:footerReference w:type="default" r:id="rId3"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="2552" w:right="1418" w:bottom="1418" w:left="1418" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`;
   const styles=`${XML}<w:styles ${NS}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="es-PE"/></w:rPr></w:rPrDefault></w:docDefaults></w:styles>`;
   const R='http://schemas.openxmlformats.org/officeDocument/2006/relationships/', CT='application/vnd.openxmlformats-officedocument.wordprocessingml.';
