@@ -1546,8 +1546,7 @@ function renderC(){
       <td><button class="del" data-act="delK" data-c="${ci}" data-k="${ki}" title="Quitar">×</button></td></tr>`).join('');
     w.insertAdjacentHTML('beforeend',`<div class="ccard">
       <div class="ccard-h">
-        ${c.nombre?`<div style="flex:1 1 100%">${cTitulo(c)}</div>`:''}
-        <label style="flex:1 1 100%;display:flex;gap:8px;align-items:center;font-size:11.5px;color:var(--muted)"><span style="white-space:nowrap">Nombre completo:</span><input data-c="${ci}" data-f="nombre" value="${esc(c.nombre)}" placeholder="Nombre de la consultoría" style="flex:1;min-width:0;font-size:12px;color:var(--muted)"></label>
+        <textarea class="cname" data-c="${ci}" data-f="nombre" rows="2" placeholder="Nombre del servicio, tal como figura en la orden o contrato" title="Haz clic para corregir el nombre" style="flex:1 1 100%;width:100%;field-sizing:content;resize:none;font:700 14.5px/1.4 inherit;font-family:inherit;color:inherit;border:1px solid transparent;border-radius:5px;background:transparent;padding:5px 7px">${esc(c.nombre)}</textarea>
         <input class="cclient" data-c="${ci}" data-f="cliente" value="${esc(c.cliente)}" placeholder="Cliente">
         <span class="csum"><span>Ing. neto <b id="ci_${ci}">—</b></span><span>Costo neto <b id="ck_${ci}">—</b></span><span title="IGV de compras recuperable como crédito fiscal">IGV créd. <b id="cg_${ci}">—</b></span><span>Margen <b class="pos" id="cm_${ci}">—</b></span></span>
         <button class="del" data-act="delC" data-c="${ci}" title="Eliminar consultoría">×</button>
