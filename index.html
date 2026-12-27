@@ -1443,6 +1443,17 @@ function migFechas(){
 }
 const gOpen=new Set();
 const habiles=(d,n)=>{ let x=d; while(n>0){ x=addDays(x,1); if(x.getDay()%6) n--; } return x; };
+/* explicación flotante de cada hito y de cada tramo (plazos según las órdenes) */
+const TL_QUE={'OS / contrato':'Fecha de la orden de servicio o del contrato. Todavía no corre el plazo.',
+  'Inicio del servicio':'La entidad te notifica con oficio y te adjunta el expediente original. Desde aquí corre tu plazo.',
+  'Entrega':'Presentas el entregable. Si pasas el plazo de la orden, hay penalidad por cada día de atraso.',
+  'Revisión':'La entidad revisa y te envía observaciones. La orden le da 10 días calendario.',
+  'Levantamiento':'Corriges las observaciones. Plazo que dé la entidad; si no se anotó, 7 días calendario.',
+  'Conformidad':'La entidad aprueba el trabajo. La orden le da 7 días hábiles.',
+  'Factura':'Emites tu factura o recibo, después de la conformidad.',
+  'Pago':'La entidad te paga. La orden le da 10 días hábiles.'};
+const TL_DE={'Inicio del servicio':'de la entidad','Entrega':'tuyo','Revisión':'de la entidad','Levantamiento':'tuyo','Conformidad':'de la entidad','Factura':'tuyo','Pago':'de la entidad'};
+const tlNom=t=>t.startsWith('Entregable')?'Entrega':t;
 function lineaT(c){
   const ct=c.contrato||{}, ents=c.entregables||[], ini=parseD(ct.inicio), os=parseD(ct.fechaOS), dias=+ct.dias||0, varios=ents.length>1;
   const max=a=>a.length?new Date(Math.max(...a)):null;
@@ -1466,17 +1477,26 @@ function lineaT(c){
     {t:'Factura',ok:todo(nF),real:todo(nF)?max(ents.map(e=>parseD(e.fechaFactura)).filter(Boolean)):null,prog:null,sinP:'tras la conformidad',hecho:'emitida'},
     {t:'Pago',ok:todo(nC),real:todo(nC)?max(ents.map(e=>parseD(e.fechaCobro)).filter(Boolean)):null,prog:pagoB?habiles(pagoB,10):null,sinP:'10 días hábiles',hecho:'cobrado'});
   const sig=P.findIndex(p=>!p.ok), hoy=today();
-  const entre=(a,b)=>a&&b?`<span class="tl-g" title="Días calendario entre los dos hitos">${daysB(a,b)} d</span>`:'';
-  const li=(cls,dot,t,v,k,g)=>`<li class="${cls}"${k?` data-tl="${k}" data-tlc="${esc(c.id)}" role="button" tabindex="0" title="Anotar o corregir" style="cursor:pointer"`:''}>${g||''}<span class="tl-d">${dot}</span><b>${t}</b><small>${v}</small></li>`;
-  const prog=P.map((p,i)=>li('pr',i+1,p.t,p.prog?fmtDO(p.prog):(p.sinP||'—'),p.t.startsWith('Entrega')?'plazo':'',i?entre(P[i-1].prog,p.prog):'')).join('');
+  const entre=(a,b,p,q,tipo)=>a&&b?`<span class="tl-g" data-tip="${esc(daysB(a,b)+' días calendario '+tipo+' entre «'+p+'» y «'+q+'».'+(TL_DE[tlNom(q)]?' Es tiempo '+TL_DE[tlNom(q)]+'.':''))}">${daysB(a,b)} d</span>`:'';
+  const li=(cls,dot,t,v,k,g,k2)=>`<li class="${cls}"${k?` data-tl="${k}" data-tlc="${esc(c.id)}" role="button" tabindex="0" style="cursor:pointer"`:''} data-tip="${esc((TL_QUE[tlNom(t||k2||'')]||'')+(k?' Haz clic para anotar o corregir.':''))}">${g||''}<span class="tl-d">${dot}</span><b>${t}</b><small>${v}</small></li>`;
+  const prog=P.map((p,i)=>li('pr',i+1,p.t,p.prog?fmtDO(p.prog):(p.sinP||'—'),p.t.startsWith('Entrega')?'plazo':'',i?entre(P[i-1].prog,p.prog,P[i-1].t,p.t,'programados'):'')).join('');
   const real=P.map((p,i)=>{ const atraso=(i>1&&p.prog&&!p.ent&&!(p.t==='Pago'&&!todo(nF)))?daysB(p.prog,p.real||hoy):0, tarde=atraso>0&&(p.real||!p.ok);
     const est=p.ok?(tarde?'tarde':'ok'):tarde?'mal':i===sig?'sig':'';
     const v=p.ok?(p.real?fmtDO(p.real):(p.hecho||'hecho')):p.t==='Pago'&&ents.some(e=>e.fechaCobro)?fmtDO(max(ents.map(e=>parseD(e.fechaCobro)).filter(Boolean)))+' · falta detracción':(p.sinR||'pendiente');
     const nota=p.ent?(p.tomo!=null?'<em style="color:var(--muted)">tiempo de la entidad</em>':''):i<2||!p.prog?'':tarde?`<em>${atraso} d de atraso</em>`:p.ok&&p.real?'<em>a tiempo</em>':'';
     const k={'Levantamiento':'rev','OS / contrato':'os','Inicio del servicio':'ini','Revisión':'rev','Conformidad':'conf','Factura':'fac','Pago':'pag'}[p.t]||'ent:'+(i-2);
-    return li(est,p.ok?'✓':i+1,'',v+nota,k,i&&P[i-1].ok&&p.ok?entre(P[i-1].real,p.real):''); }).join('');
+    return li(est,p.ok?'✓':i+1,'',v+nota,k,i&&P[i-1].ok&&p.ok?entre(P[i-1].real,p.real,P[i-1].t,p.t,'reales'):'',p.t); }).join('');
   return `<div class="tlw"><div class="tl-f"><span class="tl-n">Programado</span><ol class="tl">${prog}</ol></div><div class="tl-f"><span class="tl-n">Real</span><ol class="tl tl-r">${real}</ol></div></div><div class="sub" style="font-size:11.5px">Haz clic en un círculo para anotar o corregir su fecha.</div><div class="tl-ed"></div>`;
 }
+/* cuadro flotante de ayuda */
+{ const tip=document.createElement('div');
+  tip.style.cssText='position:fixed;z-index:9999;display:none;max-width:260px;padding:7px 10px;border-radius:7px;background:#1f2a26;color:#fff;font-size:12px;line-height:1.4;box-shadow:0 4px 14px rgba(0,0,0,.25);pointer-events:none';
+  document.body.appendChild(tip);
+  document.addEventListener('mouseover',ev=>{ const t=ev.target.closest&&ev.target.closest('[data-tip]'); if(!t||!t.dataset.tip.trim()){ tip.style.display='none'; return; }
+    tip.textContent=t.dataset.tip.trim(); tip.style.display='block';
+    const r=(t.querySelector(':scope>.tl-d')||t).getBoundingClientRect(), w=tip.offsetWidth, al=tip.offsetHeight;
+    tip.style.left=Math.max(6,Math.min(innerWidth-w-6,r.left+r.width/2-w/2))+'px'; tip.style.top=(r.top-al-8>6?r.top-al-8:r.bottom+8)+'px'; });
+  addEventListener('scroll',()=>{ tip.style.display='none'; },true); }
 /* plazo para levantar una observación: el que dé la entidad; si no se anotó, 7 días */
 function levPlazo(o){ return (o.levDias!==''&&o.levDias!=null&&+o.levDias>0)?+o.levDias:7; }
 function levVence(o){ const a=parseD(o.levInicio)||parseD(o.obsInicio); return a?addDays(a,levPlazo(o)):null; }
