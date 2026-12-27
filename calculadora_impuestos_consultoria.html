@@ -2244,10 +2244,14 @@ function setField(t){
 }
 el('cwrap').addEventListener('input',e=>{if(e.target.dataset.f)setField(e.target);});
 el('cwrap').addEventListener('change',e=>{const fld=e.target.dataset.f; if(fld){setField(e.target); if(e.target.closest('.seg')||['facturado','cobrado'].includes(fld)||fld.indexOf('contrato.')===0){renderC();renderPlazos();}}});
-el('gbody').addEventListener('input',e=>{if(e.target.dataset.f)setField(e.target); else if(e.target.dataset.ct)contratoEvento(e.target);});
+el('gbody').addEventListener('input',e=>{if(e.target.dataset.f){ setField(e.target); const x=el('ctvista'), g=state.general.find(y=>y.id===ctAbierto); if(x&&g) x.innerHTML=contratoVista(g); } else if(e.target.dataset.ct)contratoEvento(e.target);});
 el('gbody').addEventListener('click',e=>{
   const v=e.target.closest('[data-ctver]'), w=e.target.closest('[data-ctword]');
-  if(v){ const g=state.general[+v.dataset.ctver]; ctAbierto=ctAbierto===g.id?null:g.id; renderG(); }
+  const ed=e.target.closest('[data-ctedit]'), ve=e.target.closest('[data-ctver2]'), au=e.target.closest('[data-ctauto]');
+  if(v){ const g=state.general[+v.dataset.ctver]; ctAbierto=ctAbierto===g.id?null:g.id; ctVer=false; renderG(); }
+  else if(ed){ const g=state.general[+ed.dataset.ctedit]; (g.ct||(g.ct={})).texto=contratoTexto(g); ctVer=false; autosave(); renderG(); }
+  else if(ve){ ctVer=true; renderG(); }
+  else if(au){ if(confirm('Se perderán los cambios que hiciste al texto. ¿Volver al automático?')){ delete state.general[+au.dataset.ctauto].ct.texto; ctVer=false; autosave(); renderG(); } }
   else if(w){ const g=state.general[+w.dataset.ctword];
     dl(cartaDocx({},contratoCuerpo(g)),('Contrato de locación - '+((g.ct&&g.ct.nombre)||g.desc||'servicio')).replace(/[\\/:*?"<>|]+/g,' ').trim().slice(0,100)+'.docx'); }
 });
@@ -4483,45 +4487,68 @@ function enSoles(v){
   return s.charAt(0).toUpperCase()+s.slice(1)+' con '+String(t%100).padStart(2,'0')+'/100 soles';
 }
 /* contrato de locación de servicios a partir de un egreso */
-function contratoCuerpo(g){
+function contratoPartes(g){
   const k=g.ct||{}, c=state.consultancies.find(x=>String(x.id)===String(g.cid||'')), e=state.empresa||{};
   const v=(x,n)=>(x||'').trim()||'_'.repeat(n||20);
-  const P=(t,o)=>wP(t,Object.assign({before:0,after:140,just:true},o));
-  const cl=(t,x)=>P([{t:t+'. ',b:true},{t:x}]);
+  const cl=(t,x)=>t+'. '+x;
   const rh=g.comp==='Recibo por honorarios';
   const f=parseD(k.fecha)||today(), mes=f.toLocaleDateString('es-PE',{month:'long'}).toLowerCase();
   const serv=v(g.desc,30)+(c?', para la consultoría «'+v(c.nombre,30)+'»'+(regOS(c)?', Orden de Servicio N° '+regOS(c):''):'');
-  const firma=(a,b,d)=>P('',{after:0,keep:true})+P('',{after:0,keep:true})+P('',{after:0,keep:true})+P('_____________________________',{after:0,keep:true})+P(a,{after:0,keep:true,just:false})+P(b,{after:0,keep:true,just:false})+P(d,{after:0,keep:true,just:false});
-  return P('CONTRATO DE LOCACIÓN DE SERVICIOS',{center:true,just:false,after:240})+
-    P('Conste por el presente documento el contrato de locación de servicios que celebran, de una parte, '+v(e.nombre,30)+', con RUC '+v(e.ruc,11)+', con domicilio en Urb. Residencial Asís, Zona A – B02, Sachaca, Arequipa, representada por su Gerente General, '+v(state.firmante,30)+', con DNI '+v(state.firmanteDni,8)+', a quien en adelante se denomina EL COMITENTE; y, de la otra parte, '+v(k.nombre,30)+', identificado(a) con DNI '+v(k.dni,8)+', con RUC '+v(k.ruc,11)+', de profesión '+v(k.profesion,20)+(k.cip?', con colegiatura N° '+k.cip.trim():'')+', con domicilio en '+v(k.domicilio,30)+', a quien en adelante se denomina EL LOCADOR; en los términos siguientes:')+
-    cl('PRIMERA. Objeto','EL LOCADOR presta a EL COMITENTE el servicio de '+serv+'.')+
-    cl('SEGUNDA. Plazo','El servicio corresponde al periodo '+v(k.periodo,30)+'.')+
-    cl('TERCERA. Retribución','La retribución es de S/ '+fmtMoney(g.monto)+' ('+enSoles(g.monto)+')'+(rh?', monto bruto sujeto a las retenciones que correspondan por ley':'')+'.')+
-    cl('CUARTA. Forma de pago',v(k.pago,30)+', previa entrega del '+(rh?'recibo por honorarios electrónico':'comprobante de pago')+' y conformidad del servicio.')+
-    cl('QUINTA. Naturaleza del contrato','El presente contrato es de naturaleza civil, regulado por los artículos 1764 y siguientes del Código Civil. EL LOCADOR actúa con autonomía, sin subordinación ni horario, por lo que no genera vínculo laboral con EL COMITENTE.')+
-    cl('SEXTA. Obligaciones de EL LOCADOR','Ejecutar el servicio con diligencia, entregar los documentos resultantes en archivos editables y PDF, y atender las observaciones que se formulen sobre su trabajo.')+
-    cl('SÉTIMA. Confidencialidad','EL LOCADOR guarda reserva sobre la información a la que acceda con motivo del servicio.')+
-    cl('OCTAVA. Controversias','Las partes procuran resolver de buena fe cualquier discrepancia; en su defecto, se someten a los jueces de Arequipa.')+
-    P('Firmado en Arequipa, en dos ejemplares, el '+f.getDate()+' de '+mes+' de '+f.getFullYear()+'.')+
-    firma('EL COMITENTE',v(state.firmante,30),'DNI '+v(state.firmanteDni,8))+firma('EL LOCADOR',v(k.nombre,30),'DNI '+v(k.dni,8));
+  const auto=['Conste por el presente documento el contrato de locación de servicios que celebran, de una parte, '+v(e.nombre,30)+', con RUC '+v(e.ruc,11)+', con domicilio en Urb. Residencial Asís, Zona A – B02, Sachaca, Arequipa, representada por su Gerente General, '+v(state.firmante,30)+', con DNI '+v(state.firmanteDni,8)+', a quien en adelante se denomina EL COMITENTE; y, de la otra parte, '+v(k.nombre,30)+', identificado(a) con DNI '+v(k.dni,8)+', con RUC '+v(k.ruc,11)+', de profesión '+v(k.profesion,20)+(k.cip?', con colegiatura N° '+k.cip.trim():'')+', con domicilio en '+v(k.domicilio,30)+', a quien en adelante se denomina EL LOCADOR; en los términos siguientes:',
+    cl('PRIMERA. Objeto','EL LOCADOR presta a EL COMITENTE el servicio de '+serv+'.'),
+    cl('SEGUNDA. Plazo','El servicio corresponde al periodo '+v(k.periodo,30)+'.'),
+    cl('TERCERA. Retribución','La retribución es de S/ '+fmtMoney(g.monto)+' ('+enSoles(g.monto)+')'+(rh?', monto bruto sujeto a las retenciones que correspondan por ley':'')+'.'),
+    cl('CUARTA. Forma de pago',v(k.pago,30)+', previa entrega del '+(rh?'recibo por honorarios electrónico':'comprobante de pago')+' y conformidad del servicio.'),
+    cl('QUINTA. Naturaleza del contrato','El presente contrato es de naturaleza civil, regulado por los artículos 1764 y siguientes del Código Civil. EL LOCADOR actúa con autonomía, sin subordinación ni horario, por lo que no genera vínculo laboral con EL COMITENTE.'),
+    cl('SEXTA. Obligaciones de EL LOCADOR','Ejecutar el servicio con diligencia, entregar los documentos resultantes en archivos editables y PDF, y atender las observaciones que se formulen sobre su trabajo.'),
+    cl('SÉTIMA. Confidencialidad','EL LOCADOR guarda reserva sobre la información a la que acceda con motivo del servicio.'),
+    cl('OCTAVA. Controversias','Las partes procuran resolver de buena fe cualquier discrepancia; en su defecto, se someten a los jueces de Arequipa.'),
+    'Firmado en Arequipa, en dos ejemplares, el '+f.getDate()+' de '+mes+' de '+f.getFullYear()+'.'];
+  return { auto:auto.join('\n\n'),
+    firmas:[['EL COMITENTE',v(state.firmante,30),'DNI '+v(state.firmanteDni,8)],['EL LOCADOR',v(k.nombre,30),'DNI '+v(k.dni,8)]] };
 }
-let ctAbierto=null;
+const CT_CLAUSULA=/^((?:PRIMERA|SEGUNDA|TERCERA|CUARTA|QUINTA|SEXTA|SÉTIMA|OCTAVA|NOVENA|DÉCIMA)\. [^.\n]+\.)([\s\S]*)$/;
+const contratoTexto=g=>(g.ct&&g.ct.texto!=null)?g.ct.texto:contratoPartes(g).auto;
+const parrafos=t=>t.split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);
+function contratoCuerpo(g){
+  const P=(t,o)=>wP(t,Object.assign({before:0,after:140,just:true},o));
+  const firma=l=>P('',{after:0,keep:true})+P('',{after:0,keep:true})+P('',{after:0,keep:true})+P('_____________________________',{after:0,keep:true})+l.map(x=>P(x,{after:0,keep:true,just:false})).join('');
+  return P('CONTRATO DE LOCACIÓN DE SERVICIOS',{center:true,just:false,after:240,b:true})+
+    parrafos(contratoTexto(g)).map(t=>{const m=t.match(CT_CLAUSULA); return m?P([{t:m[1],b:true},{t:m[2]}]):P(t);}).join('')+
+    contratoPartes(g).firmas.map(firma).join('');
+}
+function contratoVista(g){
+  return '<div style="text-align:center;font-weight:700;margin-bottom:12px">CONTRATO DE LOCACIÓN DE SERVICIOS</div>'+
+    parrafos(contratoTexto(g)).map(t=>{const m=t.match(CT_CLAUSULA); return '<p style="margin:0 0 10px;text-align:justify;white-space:pre-line">'+(m?'<b>'+esc(m[1])+'</b>'+esc(m[2]):esc(t))+'</p>';}).join('')+
+    '<div style="display:flex;gap:24px;margin-top:34px">'+contratoPartes(g).firmas.map(l=>'<div style="flex:1;border-top:1px solid #000;padding-top:4px">'+l.map(esc).join('<br>')+'</div>').join('')+'</div>';
+}
+let ctAbierto=null, ctVer=false;
 function contratoPanel(g,gi){
   const k=g.ct||{};
   const c=(id,t,val,ph,extra)=>'<label style="display:block;font-size:11.5px;color:var(--muted)">'+t+'<input class="txt" style="width:100%" data-g="'+gi+'" data-ct="'+id+'" value="'+esc(val||'')+'" placeholder="'+(ph||'')+'" '+(extra||'')+'></label>';
-  return '<tr><td colspan="7" class="l" style="background:var(--inst-soft);padding:12px"><div style="font-weight:600;margin-bottom:8px">Contrato de locación de servicios</div>'+
-    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px">'+
+  const mano=k.texto!=null&&!ctVer;
+  const hoja='background:#fff;color:#000;border:1px solid var(--hair);border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.08);height:520px;overflow:auto;box-sizing:border-box;width:100%;font-family:Calibri,Arial,sans-serif;font-size:13px;line-height:1.45';
+  return '<tr><td colspan="7" class="l" style="background:var(--inst-soft);padding:12px;white-space:normal"><div style="font-weight:600;margin-bottom:8px">Contrato de locación de servicios</div>'+
+    '<div style="display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start"><div style="flex:1 1 240px;display:grid;gap:8px">'+
     c('nombre','Especialista (nombres y apellidos)',k.nombre)+c('dni','DNI del especialista',k.dni)+c('ruc','RUC del especialista',k.ruc)+
     c('profesion','Profesión',k.profesion,'Ingeniero Civil')+c('cip','N° de colegiatura (CIP)',k.cip)+c('domicilio','Domicilio',k.domicilio)+
     c('periodo','Periodo en que se prestó el servicio',k.periodo,'del __ de ____ al __ de ____ de 2026')+c('pago','Forma de pago',k.pago,'Un solo pago a la entrega')+
     c('fecha','Fecha de firma',k.fecha,'','type="date"')+c('rdni','DNI del Gerente General de Wasichiq',state.firmanteDni)+
-    '</div><button class="tbtn" type="button" data-ctword="'+gi+'" style="margin-top:10px">Descargar contrato en Word</button>'+
-    ' <span style="font-size:11.5px;color:var(--muted)">Lo que dejes vacío sale como línea para llenar a mano.</span></td></tr>';
+    '</div><div style="flex:2 1 420px;min-width:0">'+
+    (mano?'<textarea data-g="'+gi+'" data-ct="texto" style="'+hoja+';padding:22px;resize:vertical">'+esc(k.texto)+'</textarea>'
+         :'<div id="ctvista" style="'+hoja+';padding:28px">'+contratoVista(g)+'</div>')+
+    '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px">'+
+    (mano?'<button class="tbtn" type="button" data-ctver2="'+gi+'">Ver cómo queda</button><button class="tbtn" type="button" data-ctauto="'+gi+'">Volver al texto automático</button>'
+         :'<button class="tbtn" type="button" data-ctedit="'+gi+'">Modificar el texto</button>'+(k.texto!=null?'<button class="tbtn" type="button" data-ctauto="'+gi+'">Volver al texto automático</button>':''))+
+    '<button class="tbtn" type="button" data-ctword="'+gi+'">Descargar en Word</button></div>'+
+    '<div style="font-size:11.5px;color:var(--muted);margin-top:6px">'+(k.texto!=null?'Estás usando tu texto: los cambios en los datos de la izquierda ya no lo modifican. Deja una línea en blanco entre párrafos.':'Lo que dejes vacío sale como línea para llenar a mano.')+'</div>'+
+    '</div></div></td></tr>';
 }
 function contratoEvento(t){
   const g=state.general[+t.dataset.g]; if(!g) return;
   if(t.dataset.ct==='rdni') state.firmanteDni=t.value; else (g.ct||(g.ct={}))[t.dataset.ct]=t.value;
   autosave();
+  const x=el('ctvista'); if(x) x.innerHTML=contratoVista(g);
 }
 /* cuadro pegado desde Excel (columnas separadas por tabulador) */
 function cartaCuadro(txt){
