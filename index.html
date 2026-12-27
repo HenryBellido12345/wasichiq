@@ -993,7 +993,6 @@
     <button class="tab" id="tab-d" role="tab" aria-selected="true" aria-controls="p-d">Panel financiero</button>
     <button class="tab" id="tab-c" role="tab" aria-selected="false" aria-controls="p-c">Consultorías<span class="cnt" id="cnt-c">0</span></button>
     <button class="tab" id="tab-g" role="tab" aria-selected="false" aria-controls="p-g">Otros movimientos<span class="cnt" id="cnt-g">0</span></button>
-    <button class="tab" id="tab-e" role="tab" aria-selected="false" aria-controls="p-e">Entregables<span class="cnt" id="cnt-e">0</span></button>
     <button class="tab" id="tab-f" role="tab" aria-selected="false" aria-controls="p-f">Facturación y cobranza<span class="cnt" id="cnt-f" title="Facturas por cobrar">0</span></button>
     <button class="tab" id="tab-r" role="tab" aria-selected="false" aria-controls="p-r">Resumen e impuestos</button>
     <button class="tab" id="tab-x" role="tab" aria-selected="false" aria-controls="p-x">Expediente</button>
@@ -1448,7 +1447,7 @@ const params=()=>({igv:(+el('pIgv').value||0)/100,det:(+el('pDet').value||0)/100
   renta:(+el('pRenta').value||0)/100,ret:(+el('pRet').value||0)/100,retMin:+el('pRetMin').value||0,
   uit:+el('pUit').value||0,lim:+el('pLim').value||0,t1:(+el('pT1').value||0)/100,t2:(+el('pT2').value||0)/100});
 
-const TABS=[['tab-d','p-d'],['tab-c','p-c'],['tab-g','p-g'],['tab-e','p-e'],['tab-f','p-f'],['tab-r','p-r'],['tab-x','p-x']];
+const TABS=[['tab-d','p-d'],['tab-c','p-c'],['tab-g','p-g'],['tab-f','p-f'],['tab-r','p-r'],['tab-x','p-x']];
 TABS.forEach(([t,p])=>el(t).addEventListener('click',()=>{
   TABS.forEach(([tt,pp])=>{const on=tt===t; el(tt).setAttribute('aria-selected',on); el(pp).classList.toggle('hidden',!on);});
   if(p==='p-c')renderPlazos(); else if(p==='p-g')renderG(); else if(p==='p-x')renderExpediente(); else if(p==='p-f')renderFact();
@@ -2144,7 +2143,6 @@ function paint(){
   el('cnt-c').textContent=state.consultancies.length;
   el('cnt-g').textContent=state.general.length;
   const allE=state.consultancies.flatMap(c=>c.entregables.map(e=>({e,cn:c.nombre,ctIni:c.contrato&&c.contrato.inicio})));
-  el('cnt-e').textContent=allE.length;
   checkAlerts();
 
   el('k_ing').textContent=f.format(r.ingT);
