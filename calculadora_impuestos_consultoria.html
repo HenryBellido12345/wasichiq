@@ -1020,13 +1020,14 @@
 
   <!-- ============ OTROS MOVIMIENTOS ============ -->
   <section id="p-g" role="tabpanel" aria-labelledby="tab-g" class="hidden">
-    <p class="hint">Compras y ventas que <b>no dependen</b> de una consultoría (alquiler, contador, venta de un curso, etc.). Montos <b>sin IGV</b>. En egresos elige el comprobante igual que en los costos.</p>
+    <p class="hint">Compras y ventas generales o de un proyecto (alquiler, contador, venta de un curso, etc.). Si un gasto es de un proyecto, elígelo en <b>Consultoría</b> y restará en su margen. Montos <b>sin IGV</b>. En egresos elige el comprobante igual que en los costos.</p>
     <div class="panel">
       <div class="panel-b" style="padding-top:14px">
         <table class="t" id="gtbl">
           <thead><tr>
             <th class="l" style="width:96px">Tipo</th>
             <th class="l">Descripción</th>
+            <th class="l" style="width:180px" title="Deja «General» si no es de ningún proyecto">Consultoría</th>
             <th style="width:64px">Mes</th>
             <th style="width:120px">Monto</th>
             <th class="l" style="width:170px">Comprobante / IGV</th>
@@ -1621,6 +1622,8 @@ function renderC(){
 }
 
 /* ---------- render general ---------- */
+/* costos de un proyecto: los de su tarjeta más los egresos de «Otros movimientos» asignados a él */
+const costosDe=c=>[...c.costos,...state.general.filter(g=>g.tipo==='egreso'&&String(g.cid||'')===String(c.id))];
 function renderG(){
   const b=el('gbody'); b.innerHTML='';
   state.general.forEach((g,gi)=>{
@@ -1630,6 +1633,7 @@ function renderG(){
     b.insertAdjacentHTML('beforeend',`<tr>
       <td class="l"><select class="sl" data-g="${gi}" data-f="tipo"><option value="ingreso"${g.tipo==='ingreso'?' selected':''}>Ingreso</option><option value="egreso"${g.tipo==='egreso'?' selected':''}>Egreso</option></select></td>
       <td class="l"><input class="txt" data-g="${gi}" data-f="desc" value="${esc(g.desc)}" placeholder="Descripción"></td>
+      <td class="l"><select class="sl" data-g="${gi}" data-f="cid" style="width:180px"><option value="">General</option>${state.consultancies.map((c,i)=>`<option value="${esc(c.id)}"${String(g.cid||'')===String(c.id)?' selected':''} title="${esc(c.nombre)}">${esc('Proyecto '+(i+1)+' · '+(regOS(c)?'OS '+regOS(c):c.nombre||''))}</option>`).join('')}</select></td>
       <td>${mesSel(g.mes,`data-g="${gi}" data-f="mes"`)}</td>
       <td><div class="cell"><span class="pp">S/</span><input type="text" inputmode="decimal" class="money-inp" data-g="${gi}" data-f="monto" value="${fmtMoney(g.monto)}"></div></td>
       <td class="l">${right}</td>
@@ -2115,7 +2119,7 @@ function renderPanelFin(){
     `<div class="row tot"><span class="lbl">${saldoReg>=0?'Saldo por regularizar (DJ Anual)':'Saldo a favor (DJ Anual)'}</span><span class="val num" style="color:${saldoReg>=0?'var(--red)':'var(--green)'}">${f.format(Math.abs(saldoReg))}</span></div></div>`;
 
   const gv=1+r.p.igv;
-  const profs=state.consultancies.map(c=>{const ing=c.entregables.reduce((a,e)=>a+(+e.ingreso||0),0)/gv;const cost=c.costos.reduce((a,k)=>a+costoNeto(k,r.p.igv),0);return {n:c.nombre,ing,m:ing-cost};}).sort((a,b)=>b.m-a.m);
+  const profs=state.consultancies.map(c=>{const ing=c.entregables.reduce((a,e)=>a+(+e.ingreso||0),0)/gv;const cost=costosDe(c).reduce((a,k)=>a+costoNeto(k,r.p.igv),0);return {n:c.nombre,ing,m:ing-cost};}).sort((a,b)=>b.m-a.m);
   const maxM=Math.max(1,...profs.map(p=>Math.abs(p.m)));
   el('d_prof').innerHTML=profs.map(p=>`<div class="dbar"><div class="dbar-top"><span>${esc(p.n)||'(sin nombre)'}</span><span class="num">${f.format(p.m)} · ${p.ing>0?pf(p.m/p.ing*100):'—'}</span></div><div class="timebar"><span style="width:${Math.min(100,Math.abs(p.m)/maxM*100)}%;background:${p.m>=0?'var(--green)':'var(--red)'}"></span></div></div>`).join('')||'<p style="color:var(--muted);font-size:12.5px">Sin consultorías.</p>';
 
@@ -2132,8 +2136,8 @@ function paint(){
   const gv=1+r.p.igv;
   state.consultancies.forEach((c,ci)=>{
     const ing=c.entregables.reduce((a,e)=>a+(+e.ingreso||0),0)/gv;
-    const cost=c.costos.reduce((a,k)=>a+costoNeto(k,r.p.igv),0);
-    const cigv=c.costos.reduce((a,k)=>a+((k.comp||'Factura')==='Factura'?((+k.monto||0)-(+k.monto||0)/gv):0),0);
+    const cost=costosDe(c).reduce((a,k)=>a+costoNeto(k,r.p.igv),0);
+    const cigv=costosDe(c).reduce((a,k)=>a+((k.comp||'Factura')==='Factura'?((+k.monto||0)-(+k.monto||0)/gv):0),0);
     if(el('ci_'+ci)){el('ci_'+ci).textContent=f.format(ing);el('ck_'+ci).textContent=f.format(cost);
       if(el('cg_'+ci))el('cg_'+ci).textContent=f.format(cigv);
       const m=el('cm_'+ci); m.textContent=f.format(ing-cost); m.className=(ing-cost)>=0?'pos':'';}
@@ -2167,11 +2171,11 @@ function paint(){
   el('v_ret').textContent=f.format(r.ret4);
 
   const margTot=state.consultancies.reduce((a,c)=>
-    a+c.entregables.reduce((x,e)=>x+(+e.ingreso||0),0)/gv-c.costos.reduce((x,k)=>x+costoNeto(k,r.p.igv),0),0);
+    a+c.entregables.reduce((x,e)=>x+(+e.ingreso||0),0)/gv-costosDe(c).reduce((x,k)=>x+costoNeto(k,r.p.igv),0),0);
   const factor=margTot>0?r.util/margTot:0;
   el('profbody').innerHTML=state.consultancies.map(c=>{
     const ing=c.entregables.reduce((a,e)=>a+(+e.ingreso||0),0)/gv;
-    const cost=c.costos.reduce((a,k)=>a+costoNeto(k,r.p.igv),0); const m=ing-cost;
+    const cost=costosDe(c).reduce((a,k)=>a+costoNeto(k,r.p.igv),0); const m=ing-cost;
     return `<tr><td class="l">${esc(c.nombre)}</td><td class="num">${f.format(ing)}</td>
       <td class="num">${f.format(cost)}</td><td class="num">${f.format(m)}</td>
       <td class="num" style="color:var(--muted)">${ing>0?pf(m/ing*100):'—'}</td>
@@ -2535,9 +2539,9 @@ function gatherReport(){
   const r=compute(); const gv=1+r.p.igv;
   const pacTot=Object.values(r.months).reduce((a,o)=>a+o.ing,0)*r.p.renta;
   const saldoR=r.tax-pacTot;
-  const margTot=state.consultancies.reduce((a,c)=>a+c.entregables.reduce((x,e)=>x+(+e.ingreso||0),0)/gv-c.costos.reduce((x,k)=>x+costoNeto(k,r.p.igv),0),0);
+  const margTot=state.consultancies.reduce((a,c)=>a+c.entregables.reduce((x,e)=>x+(+e.ingreso||0),0)/gv-costosDe(c).reduce((x,k)=>x+costoNeto(k,r.p.igv),0),0);
   const factor=margTot>0?r.util/margTot:0;
-  const consult=state.consultancies.map(c=>{const ing=c.entregables.reduce((a,e)=>a+(+e.ingreso||0),0)/gv;const cost=c.costos.reduce((a,k)=>a+costoNeto(k,r.p.igv),0);const m=ing-cost;return {nombre:c.nombre||'(sin nombre)',ing,cost,m,pct:ing>0?m/ing*100:null,util:m*factor};});
+  const consult=state.consultancies.map(c=>{const ing=c.entregables.reduce((a,e)=>a+(+e.ingreso||0),0)/gv;const cost=costosDe(c).reduce((a,k)=>a+costoNeto(k,r.p.igv),0);const m=ing-cost;return {nombre:c.nombre||'(sin nombre)',ing,cost,m,pct:ing>0?m/ing*100:null,util:m*factor};});
   const meses=MESES.filter(m=>r.months[m]).map(m=>{const o=r.months[m];return {mes:m,igv:o.deb-o.cre,pac:o.ing*r.p.renta,ret:o.ret};});
   const ingrows=[]; state.consultancies.forEach(c=>c.entregables.forEach(e=>{const v=+e.ingreso||0; if(v<=0&&!(e.desc||'').trim())return; const neto=v/gv; ingrows.push({cons:c.nombre||'',ent:e.desc||'',bruto:v,neto,igv:v-neto,fact:e.facturado?'Sí':'No',fFact:e.fechaFactura||'',cobr:e.cobrado?'Sí':'No'});}));
   const costrows=[]; state.consultancies.forEach(c=>c.costos.forEach(k=>{const v=+k.monto||0; if(v<=0&&!(k.desc||'').trim())return; const comp=k.comp||'Factura'; const neto=costoNeto(k,r.p.igv); costrows.push({cons:c.nombre||'',desc:k.desc||'',comp,mes:k.mes||'',total:v,neto,igvc:v-neto});}));
