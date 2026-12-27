@@ -743,6 +743,25 @@
       <button class="tbtn" type="button" id="regNo">Limpiar</button>
     </form>
   </div></div>
+  <aside id="regVista" class="hidden" aria-label="Vista previa de la carta"><div class="rv-t">Vista previa <span id="regVistaPag"></span></div><div id="regVistaMarco"><div id="regHoja"></div></div></aside>
+  <style>
+    #regVista{margin:0 0 14px}
+    #regVista .rv-t{font-size:12px;font-weight:600;margin-bottom:6px;color:var(--muted)}
+    #regVistaMarco{max-width:640px;margin:0 auto}
+    #regHoja{width:794px;min-height:1123px;box-sizing:border-box;position:relative;padding:170px 94px 94px;background:#fff;color:#000;font:14.67px/1.22 Calibri,Carlito,Arial,sans-serif;box-shadow:0 2px 14px rgba(0,0,0,.18);text-align:left;overflow-wrap:break-word}
+    #regHoja p{margin:0;min-height:1.22em;white-space:pre-wrap}
+    #regHoja .rv-cab{position:absolute;top:38px;left:94px;right:94px;display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #0B1F5C;padding-bottom:12px}
+    #regHoja .rv-cab img{width:159px;height:85px}
+    #regHoja .rv-cab div{text-align:right;font-size:10.7px;color:#444}
+    #regHoja .rv-cab b{color:#0B1F5C}
+    #regHoja .rv-pie{position:absolute;bottom:38px;left:94px;right:94px;border-top:1.5px solid #0B1F5C;padding-top:6px;text-align:right;font-weight:700;font-size:11.3px;color:#0B1F5C}
+    #regHoja table{border-collapse:collapse;width:100%;font-size:11.3px;margin-bottom:10px}
+    #regHoja td{border:1px solid #808080;padding:3px 5px}
+    #regHoja .rv-corte{position:absolute;left:0;right:0;top:1029px;border-top:2px dashed #c0392b}
+    @media (min-width:1700px){
+      #regVista{position:fixed;z-index:5;top:12px;right:14px;width:calc((100vw - 1020px)/2 - 36px);max-width:560px;max-height:calc(100vh - 24px);overflow:auto;margin:0}
+    }
+  </style>
   <div id="regOut"></div>
 </div>
 
@@ -2759,6 +2778,7 @@ function regAjustar(){
       Object.assign(prop,{para:p.entidad,ref:p.nomenclatura,asunto:'Presentación de propuesta'+(p.objeto?': '+p.objeto:''),
         cuerpo:'Me dirijo a usted con un cordial saludo y, en atención a la convocatoria de la referencia, mi representada presenta su propuesta, que comprende los siguientes documentos:\n\n'+(adj.length?adj.join('\n'):'1. ')+'\n\nSin otro particular, quedo a su disposición y me despido con las expresiones de mi mayor consideración.'}); }
     Object.entries(prop).forEach(([k,v])=>{ if(f[k].dataset.auto!=='0') f[k].value=v; }); }
+  setTimeout(()=>regVista());
 }
 function regLimpiar(){
   regEdit=null; const fm=el('regForm'); fm.reset(); REG_LIBRES.forEach(k=>fm.elements[k].dataset.auto='1'); fm.elements.fecha.value=todayISO(); el('regTit').textContent='Nuevo documento'; regAjustar();
@@ -2782,6 +2802,34 @@ function regPintar(){
       return `<tr><td class="l" style="white-space:nowrap">${d.fecha?fmtD(d.fecha):'—'}</td><td class="l">${d.sentido==='enviado'?'↗ Enviado':'↘ Recibido'}</td><td class="l"><b>${esc(d.numero)}</b><br><span style="color:var(--muted)">${esc(d.asunto)}</span></td><td class="l" style="white-space:nowrap">${v?'vence '+fmtDO(v):''}</td><td class="l">${d.estado==='pendiente'?'<b style="color:var(--gold)">Pendiente</b>':'Atendido'}</td><td class="l" style="white-space:nowrap">${safeUrl(d.enlace)?`<a class="lnk" href="${esc(safeUrl(d.enlace))}" target="_blank" rel="noopener">↗</a> `:''}${d.carta?`<button type="button" class="tbtn" data-dword="${d.id}">Word</button> <button type="button" class="tbtn" data-ddrv="${d.id}">Drive</button> `:''}<button type="button" class="tbtn" data-ded="${d.id}">Editar</button> <button type="button" class="del" data-ddel="${d.id}" title="Borrar">×</button></td></tr>`; }).join('')
   }</tbody></table></div></div>`).join('')||'<p class="hint">Aún no hay documentos registrados.</p>';
 }
+/* vista previa: imita la hoja que genera cartaDocx */
+function regVista(){
+  const f=el('regForm').elements, caja=el('regVista'), ver=!el('regCarta').classList.contains('hidden');
+  caja.classList.toggle('hidden',!ver); if(!ver) return;
+  const v=k=>f[k]?f[k].value:'', p=(t,s)=>`<p${s?` style="${s}"`:''}>${t}</p>`, E=p('');
+  const d=parseD(v('fecha'))||today(), mes=d.toLocaleDateString('es-PE',{month:'long'}).toLowerCase();
+  const refs=v('ref').split('\n').map(s=>s.trim()).filter(Boolean);
+  const filas=(f.plantilla.value==='cot'?v('items'):'').split('\n').map(l=>l.split('\t')).filter(x=>x.some(c=>c.trim()));
+  const cuadro=filas.length?'<table>'+filas.map(x=>'<tr>'+x.map(c=>'<td>'+esc(c.trim())+'</td>').join('')+'</tr>').join('')+'</table>':'';
+  el('regHoja').innerHTML=`<div class="rv-cab"><img alt="Wasichiq" src="data:image/png;base64,${CARTA_LOGO}"><div><b>RUC 20611306122</b><br>Urb. Residencial Asís, Zona A – B02, Sachaca, Arequipa<br>+51 997 004 172<br>wasichiq.consultores@gmail.com</div></div>`+
+    p('Arequipa, '+String(d.getDate()).padStart(2,'0')+' de '+mes+' del '+String(d.getFullYear()).replace(/^(\d)/,'$1,'),'text-align:right')+E+
+    p('<b>'+esc(v('numero'))+'</b>')+E+p('Señores')+p('<b>'+esc(v('para'))+'</b>')+(v('atencion')?p('Atención: '+esc(v('atencion'))):'')+E+
+    p('<b>Asunto: </b>'+esc(v('asunto')),'text-align:justify')+
+    (refs.length?p('<b>Referencia: </b>'+refs.map((r,i)=>(refs.length>1?(i+1)+') ':'')+esc(r)).join('<br>')):'')+E+
+    p('De mi mayor consideración:')+E+
+    v('cuerpo').split(/\n\s*\n/).map((t,i)=>p(esc(t.trim()),(t.trim().includes('\n')?'':'text-align:justify;')+'margin-bottom:11px')+(i===0?cuadro:'')).join('')+E+
+    p('Atentamente,')+E+E+E+p('_____________________________')+p('Gerente General')+
+    '<div class="rv-pie">Ingeniería que resuelve</div>';
+  const hoja=el('regHoja'), ancho=el('regVistaMarco').clientWidth;
+  if(ancho) hoja.style.zoom=Math.min(1,ancho/794);
+  const largo=hoja.scrollHeight>1123;
+  if(largo) hoja.insertAdjacentHTML('beforeend','<div class="rv-corte"></div>');
+  el('regVistaPag').textContent=largo?'· pasa a una segunda hoja (línea roja)':'';
+}
+['input','change','click'].forEach(e=>el('regForm').addEventListener(e,()=>setTimeout(regVista)));
+addEventListener('resize',()=>{ if(el('regVista').offsetParent) regVista(); });
+addEventListener('hashchange',()=>setTimeout(regVista,50));
+
 /* redacción con IA: la clave de la API vive en Supabase (función «redactar»), nunca aquí */
 let iaAntes='';
 /* datos que la app ya tiene de la orden elegida: se envían junto con la idea para no dejar espacios por completar */
@@ -2804,7 +2852,7 @@ el('regIA').addEventListener('click',async()=>{
       body:JSON.stringify({idea:idea+iaDatos(),asunto:v('asunto'),para:v('para'),atencion:v('atencion'),ref:v('ref'),cuerpo:v('cuerpo')})});
     const j=await r.json().catch(()=>({}));
     if(!r.ok||!j.cuerpo) throw new Error(j.error||(r.status===404?'La función «redactar» aún no está instalada en Supabase':'Error '+r.status));
-    iaAntes=f.cuerpo.value; f.cuerpo.value=j.cuerpo.replace(/\n\s*(Atentamente|Cordialmente)[\s\S]{0,120}$/i,'').trim(); f.cuerpo.dispatchEvent(new Event('input',{bubbles:true}));
+    iaAntes=f.cuerpo.value; f.cuerpo.value=j.cuerpo.replace(/\n\s*(Atentamente|Cordialmente)[\s\S]{0,120}$/i,'').trim(); regVista(); f.cuerpo.dispatchEvent(new Event('input',{bubbles:true}));
     el('regIADes').classList.remove('hidden'); est.textContent='Listo. Revísalo antes de guardar.';
   }catch(e){ est.textContent=e.message==='Failed to fetch'?'No se pudo conectar. Revisa que la función «redactar» esté instalada.':e.message; }
   finally{ b.disabled=false; }
