@@ -2784,6 +2784,15 @@ function regPintar(){
 }
 /* redacción con IA: la clave de la API vive en Supabase (función «redactar»), nunca aquí */
 let iaAntes='';
+/* datos que la app ya tiene de la orden elegida: se envían junto con la idea para no dejar espacios por completar */
+function iaDatos(){
+  const f=el('regForm').elements, c=f.tipo.value==='OS'?state.consultancies.find(x=>String(x.id)===String(f.cid.value)):null;
+  if(!c) return '';
+  const os=regOS(c), conf=(c.entregables||[]).map(e=>parseD(e.conformidad)).filter(Boolean);
+  const l=['Nombre exacto del servicio (cópialo tal cual, sin acortarlo): '+(c.nombre||''), c.cliente&&'Cliente: '+c.cliente, os&&'Orden de Servicio N° '+os,
+    c.contrato&&c.contrato.inicio&&'Inicio del servicio: '+fDoc(c.contrato.inicio), conf.length&&conf.length===c.entregables.length&&'Fecha de la conformidad: '+fDoc(c.entregables.map(e=>e.conformidad).sort().pop())];
+  return '\n\nDatos registrados en la app (úsalos solo si la carta los necesita):\n'+l.filter(Boolean).join('\n');
+}
 el('regIA').addEventListener('click',async()=>{
   const f=el('regForm').elements, est=el('regIAEst'), b=el('regIA'), idea=el('regIdea').value.trim();
   if(!idea){ est.textContent='Escribe primero tu idea.'; el('regIdea').focus(); return; }
@@ -2792,10 +2801,10 @@ el('regIA').addEventListener('click',async()=>{
     const c=sbCfg(), tok=await authToken(); if(!c||!tok) throw new Error('Vuelve a ingresar a la app');
     const v=n=>f[n]?f[n].value.trim():'';
     const r=await fetch(c.url+'/functions/v1/redactar',{method:'POST',headers:{apikey:c.key,Authorization:'Bearer '+tok,'Content-Type':'application/json'},
-      body:JSON.stringify({idea,asunto:v('asunto'),para:v('para'),atencion:v('atencion'),ref:v('ref'),cuerpo:v('cuerpo')})});
+      body:JSON.stringify({idea:idea+iaDatos(),asunto:v('asunto'),para:v('para'),atencion:v('atencion'),ref:v('ref'),cuerpo:v('cuerpo')})});
     const j=await r.json().catch(()=>({}));
     if(!r.ok||!j.cuerpo) throw new Error(j.error||(r.status===404?'La función «redactar» aún no está instalada en Supabase':'Error '+r.status));
-    iaAntes=f.cuerpo.value; f.cuerpo.value=j.cuerpo; f.cuerpo.dispatchEvent(new Event('input',{bubbles:true}));
+    iaAntes=f.cuerpo.value; f.cuerpo.value=j.cuerpo.replace(/\n\s*(Atentamente|Cordialmente)[\s\S]{0,120}$/i,'').trim(); f.cuerpo.dispatchEvent(new Event('input',{bubbles:true}));
     el('regIADes').classList.remove('hidden'); est.textContent='Listo. Revísalo antes de guardar.';
   }catch(e){ est.textContent=e.message==='Failed to fetch'?'No se pudo conectar. Revisa que la función «redactar» esté instalada.':e.message; }
   finally{ b.disabled=false; }
