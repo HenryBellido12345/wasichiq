@@ -993,7 +993,6 @@
     <button class="tab" id="tab-d" role="tab" aria-selected="true" aria-controls="p-d">Panel financiero</button>
     <button class="tab" id="tab-c" role="tab" aria-selected="false" aria-controls="p-c">Consultorías<span class="cnt" id="cnt-c">0</span></button>
     <button class="tab" id="tab-g" role="tab" aria-selected="false" aria-controls="p-g">Otros movimientos<span class="cnt" id="cnt-g">0</span></button>
-    <button class="tab" id="tab-f" role="tab" aria-selected="false" aria-controls="p-f">Facturación y cobranza<span class="cnt" id="cnt-f" title="Facturas por cobrar">0</span></button>
     <button class="tab" id="tab-r" role="tab" aria-selected="false" aria-controls="p-r">Resumen e impuestos</button>
     <button class="tab" id="tab-x" role="tab" aria-selected="false" aria-controls="p-x">Expediente</button>
   </div>
@@ -1004,6 +1003,10 @@
     <div class="alertstrip" id="alertstrip"></div>
     <div id="cwrap"></div>
     <button class="addbtn" id="addC" type="button">+ Nueva consultoría</button>
+    <details class="gd" id="p-f"><summary>Facturación: totales y cuenta de detracciones</summary>
+      <div class="kpis" id="f_kpis"></div>
+      <div class="panel"><div class="panel-h">Cuenta de detracciones (Banco de la Nación)</div><div class="panel-b" id="f_detr"></div></div>
+    </details>
     <div class="panel">
       <div class="panel-h">Próximos vencimientos</div>
       <div class="panel-b" style="padding-top:12px">
@@ -1034,15 +1037,6 @@
         <button class="addmini" id="addG" type="button">+ Agregar movimiento</button>
       </div>
     </div>
-  </section>
-
-  <!-- ============ FACTURACIÓN Y COBRANZA ============ -->
-  <section id="p-f" role="tabpanel" aria-labelledby="tab-f" class="hidden">
-    <p class="hint">Cada entregable con conformidad se factura; la entidad deposita el <b>neto</b> en la cuenta corriente y la <b>detracción</b> en la cuenta del Banco de la Nación. Registra aquí el número de factura y cada depósito: el resto se calcula solo.</p>
-    <div class="kpis" id="f_kpis"></div>
-    <div class="panel"><div class="panel-h">Por facturar · entregables con conformidad y sin factura</div><div class="panel-b" id="f_porfac"></div></div>
-    <div class="panel"><div class="panel-h">Facturas emitidas</div><div class="panel-b" id="f_fact"></div></div>
-    <div class="panel"><div class="panel-h">Cuenta de detracciones (Banco de la Nación)</div><div class="panel-b" id="f_detr"></div></div>
   </section>
 
   <!-- ============ ENTREGABLES ============ -->
@@ -1447,10 +1441,10 @@ const params=()=>({igv:(+el('pIgv').value||0)/100,det:(+el('pDet').value||0)/100
   renta:(+el('pRenta').value||0)/100,ret:(+el('pRet').value||0)/100,retMin:+el('pRetMin').value||0,
   uit:+el('pUit').value||0,lim:+el('pLim').value||0,t1:(+el('pT1').value||0)/100,t2:(+el('pT2').value||0)/100});
 
-const TABS=[['tab-d','p-d'],['tab-c','p-c'],['tab-g','p-g'],['tab-f','p-f'],['tab-r','p-r'],['tab-x','p-x']];
+const TABS=[['tab-d','p-d'],['tab-c','p-c'],['tab-g','p-g'],['tab-r','p-r'],['tab-x','p-x']];
 TABS.forEach(([t,p])=>el(t).addEventListener('click',()=>{
   TABS.forEach(([tt,pp])=>{const on=tt===t; el(tt).setAttribute('aria-selected',on); el(pp).classList.toggle('hidden',!on);});
-  if(p==='p-c')renderPlazos(); else if(p==='p-g')renderG(); else if(p==='p-x')renderExpediente(); else if(p==='p-f')renderFact();
+  if(p==='p-c')renderPlazos(); else if(p==='p-g')renderG(); else if(p==='p-x')renderExpediente();
   paint();
 }));
 
@@ -1620,7 +1614,7 @@ function renderC(){
         <table class="t"><thead><tr><th class="l">Descripción</th><th style="width:64px">Mes</th><th style="width:120px" title="Lo que pagas; para Factura incluye IGV">Monto (total)</th><th class="l" style="width:175px">Comprobante</th><th style="width:28px"></th></tr></thead><tbody>${cost}</tbody></table>
         <p class="note" style="margin-top:6px">Pon el <b>monto total</b> de cada costo (lo que efectivamente pagas). Según el comprobante: <b>Factura</b> → incluye IGV, y ese IGV es <b>crédito fiscal</b> (se descuenta de tu IGV a pagar), por lo que solo el <b>neto</b> resta a tu utilidad. <b>Recibo por honorarios</b> → sin IGV, va completo (si supera S/ 1,500 retienes 8% de 4ta). <b>Otro / sin crédito</b> → va completo y no recuperas IGV.</p>
         <button class="addmini" data-act="addK" data-c="${ci}">+ Costo / subcontrato</button>
-      </div></details><details class="gd seg" data-pd="${esc(c.id)}"${pOpen.has(String(c.id))?' open':''}><summary>Seguimiento: cronograma, observaciones y conformidad</summary><div class="ccard-b">${sg.det}</div></details></div></div>`);
+      </div></details><details class="gd seg" data-pd="${esc(c.id)}"${pOpen.has(String(c.id))?' open':''}><summary>Seguimiento: cronograma, observaciones y conformidad</summary><div class="ccard-b">${sg.det}</div></details><details class="gd seg" data-pd="${esc(c.id)}-f"${pOpen.has(c.id+'-f')?' open':''}><summary>Factura y cobro — ${sg.fac.est}</summary><div class="ccard-b">${sg.fac.det}</div></details></div></div>`);
   });
   w.querySelectorAll('details[data-pd]').forEach(d=>d.addEventListener('toggle',()=>{ d.open?pOpen.add(d.dataset.pd):pOpen.delete(d.dataset.pd); }));
   w.querySelectorAll('details[data-gd]').forEach(d=>d.addEventListener('toggle',()=>{ d.open?gOpen.add(d.dataset.gd):gOpen.delete(d.dataset.gd); }));
@@ -1919,7 +1913,7 @@ function segProyecto(c,ci){
           <div class="lnkrow" style="margin-top:8px;max-width:520px"><span style="font-size:12.5px;color:var(--muted);white-space:nowrap">Entregable aprobado (URL):</span><input class="txt" data-c="${ci}" data-e="${ei}" data-f="enlaceAprob" value="${esc(e.enlaceAprob||'')}" placeholder="https://…">${safeUrl(e.enlaceAprob)?`<a class="lnk" href="${esc(safeUrl(e.enlaceAprob))}" target="_blank" rel="noopener" title="Abrir">↗</a>`:''}</div>
         </div>
       </div>`;}).join('');
-    return { res:plResumen(c,ct,ini,diasCont,fin,baseC,cobradoM), det:`
+    return { fac:factProyecto(c,ci), res:plResumen(c,ct,ini,diasCont,fin,baseC,cobradoM), det:`
         ${montoC>0 && Math.abs(sumEnt-montoC)>0.5 ? `<div style="font-size:11px;color:var(--muted);margin:0 0 8px">Los entregables suman ${f.format(sumEnt)} · monto contractual ${f.format(montoC)} (diferencia ${f.format(sumEnt-montoC)})</div>`:''}
         ${gantt}
         <div class="sub-lbl" style="margin-top:12px">Entregables · seguimiento </div>
@@ -1940,7 +1934,7 @@ function renderPlazos(){
     `<div class="alert"><div class="an"><span class="dot" style="background:var(--green)"></span>Conformes</div><div class="av" style="color:var(--green)">${cum}</div></div>`+
     `<div class="alert"><div class="an"><span class="dot" style="background:var(--ink)"></span>Con retraso</div><div class="av" style="color:var(--ink)">${atr}</div></div>`;
 
-  renderC();
+  renderC(); renderFact();
 
   const pend=[];
   state.consultancies.forEach(c=>c.entregables.forEach(e=>{const ci=c.contrato&&c.contrato.inicio; const s=entStatus(e,ci);
@@ -1976,25 +1970,19 @@ function factTotales(){ const T={porFac:0,nPorFac:0,pendCta:0,pendDet:0,venc60:0
     if(!e.facturado&&e.conformidad&&i.v>0){ T.porFac+=i.v; T.nPorFac++; }
     if(e.facturado){ T.pendCta+=i.pendCta; T.pendDet+=i.pendDet; if(i.pend>=1){ T.nPend++; if(i.dias>60) T.venc60+=i.pend; } if(i.det>0&&i.detOk) T.detDep+=i.det; } }));
   T.detUso=(state.detrUso||[]).reduce((a,x)=>a+(+x.monto||0),0); T.detSaldo=T.detDep-T.detUso; return T; }
-function renderFact(){
-  const T=factTotales(), F=v=>f.format(v);
-  const kpi=(k,v,ch,cls)=>`<div class="kpi ${cls||''}"><div class="k">${k}</div><div class="v num">${v}</div><div class="kchip">${ch}</div></div>`;
-  el('f_kpis').innerHTML=kpi('Por facturar',F(T.porFac),T.nPorFac+' entregable(s) con conformidad')+kpi('Por cobrar en cuenta',F(T.pendCta),'neto de detracción','warn')+
-    kpi('Detracciones por recibir',F(T.pendDet),'en el Banco de la Nación')+kpi('Más de 60 días',F(T.venc60),'facturas sin cobrar',T.venc60>0?'bad':'')+kpi('Saldo de detracciones',F(T.detSaldo),'para pagar tributos');
-  el('cnt-f').textContent=T.nPend;
-  const pf=[], fa=[];
-  state.consultancies.forEach((c,ci)=>c.entregables.forEach((e,ei)=>{ const i=factInfo(c,e);
-    if(!e.facturado&&e.conformidad&&i.v>0) pf.push({c,e,ci,ei,i}); if(e.facturado) fa.push({c,e,ci,ei,i}); }));
-  el('f_porfac').innerHTML=pf.length?`<div style="overflow-x:auto"><table class="t"><thead><tr><th class="l">Consultoría</th><th class="l">Entregable</th><th class="l">Conformidad</th><th>Monto (incl. IGV)</th><th></th></tr></thead><tbody>${
-    pf.map(x=>`<tr><td class="l">${esc(x.c.nombre||'—')}</td><td class="l">${esc(x.e.desc||'—')}</td><td class="l">${fmtDO(parseD(x.e.conformidad))}</td><td class="num">${F(x.i.v)}</td><td><button class="tbtn" type="button" data-fact="facturar" data-c="${x.ci}" data-e="${x.ei}" style="padding:4px 10px;font-size:12px">Registrar factura</button></td></tr>`).join('')}</tbody></table></div>`
-    :'<div class="xempty" style="padding:10px">No hay entregables con conformidad pendientes de facturar.</div>';
+/* factura y cobro de un proyecto, dentro de su tarjeta */
+function factProyecto(c,ci){
+  const F=v=>f.format(v), pf=[], fa=[];
+  c.entregables.forEach((e,ei)=>{ const x={c,e,ci,ei,i:factInfo(c,e)}; if(e.facturado) fa.push(x); else if(x.i.v>0) pf.push(x); });
+  const porFac=pf.map(x=>`<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:6px 0;font-size:12.5px"><span style="flex:1;min-width:200px">${esc(x.e.desc||'Entregable')}</span><b class="num">${F(x.i.v)}</b>`+
+    (x.e.conformidad?`<span style="color:var(--muted)">conforme ${fmtDO(parseD(x.e.conformidad))}</span><button class="tbtn" type="button" data-fact="facturar" data-c="${ci}" data-e="${x.ei}">Registrar factura</button>`:'<span style="color:var(--muted)">se factura con la conformidad</span>')+'</div>').join('');
   const a=(x,fl)=>`data-c="${x.ci}" data-e="${x.ei}" data-ff="${fl}"`;
   fa.sort((p,q)=>(q.i.pend>0)-(p.i.pend>0)||((q.i.dias||0)-(p.i.dias||0)));
-  el('f_fact').innerHTML=fa.length?`<div style="overflow-x:auto"><table class="t"><thead><tr><th class="l">Consultoría · entregable</th><th class="l">N° factura</th><th class="l">Fecha</th><th>Importes</th><th class="l">Depósito en cuenta (neto)</th><th class="l">Detracción depositada</th><th class="l">Estado</th></tr></thead><tbody>${
+  const emitidas=fa.length?`<div style="overflow-x:auto"><table class="t"><thead><tr><th class="l">Entregable</th><th class="l">N° factura</th><th class="l">Fecha</th><th>Importes</th><th class="l">Depósito en cuenta (neto)</th><th class="l">Detracción depositada</th><th class="l">Estado</th></tr></thead><tbody>${
     fa.map(x=>{ const i=x.i, e=x.e, ag=agingCol(i.pend>=1?i.dias:null);
       const est=i.k==='ok'?'<span class="chip" style="background:var(--green-soft);color:var(--green)">Cobrado</span>'
         :`<span class="chip" style="background:${ag[0]};color:${ag[1]};white-space:nowrap">${i.k==='parcial'?'Parcial · ':''}falta ${F(i.pend)}${i.dias!=null?' · '+i.dias+' d':''}</span>`;
-      return `<tr><td class="l" style="min-width:180px"><b>${esc(x.c.nombre||'—')}</b><div style="font-size:12px;color:var(--muted)">${esc(e.desc||'—')}</div></td>
+      return `<tr><td class="l" style="min-width:150px">${esc(e.desc||'—')}</td>
         <td class="l"><input class="txt" ${a(x,'nroFactura')} value="${esc(e.nroFactura||'')}" placeholder="E001-…" style="width:96px"></td>
         <td class="l"><input class="txt" type="date" ${a(x,'fechaFactura')} value="${esc(e.fechaFactura||'')}"></td>
         <td class="num" style="white-space:nowrap"><b>${F(i.v)}</b><div style="font-size:11.5px;color:var(--muted)">${i.det?'Detr. '+F(i.det)+'<br>Neto '+F(i.neto):'Sin detracción'}</div></td>
@@ -2002,7 +1990,17 @@ function renderFact(){
         <td class="l">${i.det?(i.legacy?'—':`<input class="txt" type="date" ${a(x,'fechaDetr')} value="${esc(e.fechaDetr||'')}" title="Fecha en que la entidad depositó la detracción">`):'<span style="font-size:12px;color:var(--muted)">No aplica</span>'}</td>
         <td class="l">${est}</td></tr>`; }).join('')}</tbody></table></div>
     <p class="sub" style="max-width:none;font-size:12px;margin-top:8px">La detracción (${(params().det*100).toFixed(0)}% en facturas de más de S/ 700) no es descuento: la entidad la deposita en la cuenta de detracciones de la empresa y sirve para pagar tributos. El color del estado indica la antigüedad de la factura: hasta 30 días, 31 a 60, más de 60.</p>`
-    :'<div class="xempty" style="padding:10px">Aún no hay facturas. Marca «Facturado» en el entregable o usa «Registrar factura» arriba.</div>';
+    :'';
+
+  const cob=fa.filter(x=>x.i.k==='ok').length, falta=pf.filter(x=>x.e.conformidad).length;
+  const est=falta?'por facturar':!fa.length?'aún sin factura':cob===fa.length&&!pf.length?'cobrado':'facturado, por cobrar';
+  return { est, det:porFac+emitidas };
+}
+function renderFact(){
+  const T=factTotales(), F=v=>f.format(v);
+  const kpi=(k,v,ch,cls)=>`<div class="kpi ${cls||''}"><div class="k">${k}</div><div class="v num">${v}</div><div class="kchip">${ch}</div></div>`;
+  el('f_kpis').innerHTML=kpi('Por facturar',F(T.porFac),T.nPorFac+' entregable(s) con conformidad')+kpi('Por cobrar en cuenta',F(T.pendCta),'neto de detracción','warn')+
+    kpi('Detracciones por recibir',F(T.pendDet),'en el Banco de la Nación')+kpi('Más de 60 días',F(T.venc60),'facturas sin cobrar',T.venc60>0?'bad':'')+kpi('Saldo de detracciones',F(T.detSaldo),'para pagar tributos');
   const U=state.detrUso||[];
   el('f_detr').innerHTML=`<div class="row"><span class="lbl">Detracciones depositadas por las entidades</span><span class="val num">${F(T.detDep)}</span></div>
     <div class="row"><span class="lbl">Usado para pagar tributos</span><span class="val num">− ${F(T.detUso)}</span></div>
@@ -2012,18 +2010,18 @@ function renderFact(){
       U.map((u,ui)=>`<tr><td class="l"><input class="txt" type="date" data-du="${ui}" data-ff="fecha" value="${esc(u.fecha||'')}"></td><td class="l"><input class="txt" data-du="${ui}" data-ff="concepto" value="${esc(u.concepto||'')}" placeholder="IGV de noviembre, renta…"></td><td><div class="cell"><span class="pp">S/</span><input type="text" inputmode="decimal" class="money-inp" data-du="${ui}" data-ff="monto" value="${fmtMoney(u.monto)}"></div></td><td><button class="del" type="button" data-fact="delU" data-u="${ui}" title="Quitar">×</button></td></tr>`).join('')||'<tr><td colspan="4" class="l" style="color:var(--muted);font-size:12.5px">Sin pagos registrados.</td></tr>'}</tbody></table>
     <button class="addmini" type="button" data-fact="addU">+ Pago con detracciones</button>`;
 }
-(function(){ const box=el('p-f');
+['cwrap','p-f'].forEach(function(id){ const box=el(id);
   const upd=t=>{ if(t.dataset.du!==undefined){ const u=state.detrUso[+t.dataset.du]; if(!u) return false; u[t.dataset.ff]=t.classList.contains('money-inp')?parseMoney(t.value):t.value; return true; }
     if(t.dataset.ff&&t.dataset.c!==undefined){ const c=state.consultancies[+t.dataset.c], e=c&&c.entregables[+t.dataset.e]; if(!e) return false;
       e[t.dataset.ff]=t.classList.contains('money-inp')?parseMoney(t.value):t.value; factSync(e,c); return true; } return false; };
-  box.addEventListener('change',ev=>{ if(upd(ev.target)){ autosave(); renderFact(); paint(); } });
+  box.addEventListener('change',ev=>{ if(upd(ev.target)){ autosave(); renderPlazos(); paint(); } });
   box.addEventListener('input',ev=>{ const t=ev.target; if(t.type!=='date'&&upd(t)) autosave(); });
   box.addEventListener('click',ev=>{ const b=ev.target.closest('[data-fact]'); if(!b) return; const act=b.dataset.fact;
-    if(act==='facturar'){ const c=state.consultancies[+b.dataset.c], e=c.entregables[+b.dataset.e]; e.facturado=true; if(!e.fechaFactura) e.fechaFactura=todayISO(); factSync(e,c); autosave(); renderFact(); paint();
-      const i=el('f_fact').querySelector(`[data-c="${b.dataset.c}"][data-e="${b.dataset.e}"][data-ff="nroFactura"]`); if(i){ i.focus(); i.scrollIntoView({block:'center'}); } }
+    if(act==='facturar'){ const c=state.consultancies[+b.dataset.c], e=c.entregables[+b.dataset.e]; e.facturado=true; if(!e.fechaFactura) e.fechaFactura=todayISO(); factSync(e,c); autosave(); pOpen.add(c.id+'-f'); renderPlazos(); paint();
+      const i=el('cwrap').querySelector(`[data-c="${b.dataset.c}"][data-e="${b.dataset.e}"][data-ff="nroFactura"]`); if(i){ i.focus(); i.scrollIntoView({block:'center'}); } }
     else if(act==='addU'){ state.detrUso.push({fecha:todayISO(),concepto:'',monto:0}); autosave(); renderFact(); }
     else if(act==='delU'){ state.detrUso.splice(+b.dataset.u,1); autosave(); renderFact(); paint(); } });
-})();
+});
 
 /* ---------- compute ---------- */
 function compute(){
@@ -2130,7 +2128,7 @@ function renderPanelFin(){
 /* ---------- paint ---------- */
 function paint(){
   const r=compute();
-  { const n=el('cnt-f'); if(n) n.textContent=factTotales().nPend; if(el('p-f')&&!el('p-f').classList.contains('hidden')) renderFact(); }
+  if(el('f_kpis')) renderFact();
   const gv=1+r.p.igv;
   state.consultancies.forEach((c,ci)=>{
     const ing=c.entregables.reduce((a,e)=>a+(+e.ingreso||0),0)/gv;
