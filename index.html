@@ -96,6 +96,7 @@
   .tl li{flex:1 0 104px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px;position:relative;font-size:12px}
   .tl li+li::before{content:'';position:absolute;top:13px;right:calc(50% + 17px);width:calc(100% - 34px);height:3px;border-radius:2px;background:var(--hair)}
   .tl li.ok+li::before{background:var(--green)}
+  .tl-g{position:absolute;left:0;top:6px;transform:translateX(-50%);z-index:2;background:var(--card,#fff);border:1px solid var(--hair);border-radius:9px;padding:0 6px;font-size:10.5px;font-weight:700;color:var(--muted);line-height:15px;white-space:nowrap}
   .tl-d{width:29px;height:29px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--hair);background:#fff;font-weight:700;color:var(--muted)}
   .tl li.ok .tl-d{background:var(--green);border-color:var(--green);color:#fff}
   .tl li.sig .tl-d{border-color:var(--gold);color:var(--gold);box-shadow:0 0 0 4px var(--gold-soft)}
@@ -1465,14 +1466,15 @@ function lineaT(c){
     {t:'Factura',ok:todo(nF),real:todo(nF)?max(ents.map(e=>parseD(e.fechaFactura)).filter(Boolean)):null,prog:null,sinP:'tras la conformidad',hecho:'emitida'},
     {t:'Pago',ok:todo(nC),real:todo(nC)?max(ents.map(e=>parseD(e.fechaCobro)).filter(Boolean)):null,prog:pagoB?habiles(pagoB,10):null,sinP:'10 días hábiles',hecho:'cobrado'});
   const sig=P.findIndex(p=>!p.ok), hoy=today();
-  const li=(cls,dot,t,v,k)=>`<li class="${cls}"${k?` data-tl="${k}" data-tlc="${esc(c.id)}" role="button" tabindex="0" title="Anotar o corregir" style="cursor:pointer"`:''}><span class="tl-d">${dot}</span><b>${t}</b><small>${v}</small></li>`;
-  const prog=P.map((p,i)=>li('pr',i+1,p.t,p.prog?fmtDO(p.prog):(p.sinP||'—'),p.t.startsWith('Entrega')?'plazo':'')).join('');
+  const entre=(a,b)=>a&&b?`<span class="tl-g" title="Días calendario entre los dos hitos">${daysB(a,b)} d</span>`:'';
+  const li=(cls,dot,t,v,k,g)=>`<li class="${cls}"${k?` data-tl="${k}" data-tlc="${esc(c.id)}" role="button" tabindex="0" title="Anotar o corregir" style="cursor:pointer"`:''}>${g||''}<span class="tl-d">${dot}</span><b>${t}</b><small>${v}</small></li>`;
+  const prog=P.map((p,i)=>li('pr',i+1,p.t,p.prog?fmtDO(p.prog):(p.sinP||'—'),p.t.startsWith('Entrega')?'plazo':'',i?entre(P[i-1].prog,p.prog):'')).join('');
   const real=P.map((p,i)=>{ const atraso=(i>1&&p.prog&&!p.ent&&!(p.t==='Pago'&&!todo(nF)))?daysB(p.prog,p.real||hoy):0, tarde=atraso>0&&(p.real||!p.ok);
     const est=p.ok?(tarde?'tarde':'ok'):tarde?'mal':i===sig?'sig':'';
     const v=p.ok?(p.real?fmtDO(p.real):(p.hecho||'hecho')):p.t==='Pago'&&ents.some(e=>e.fechaCobro)?fmtDO(max(ents.map(e=>parseD(e.fechaCobro)).filter(Boolean)))+' · falta detracción':(p.sinR||'pendiente');
-    const nota=p.ent?(p.tomo!=null?'<em style="color:var(--muted)">entidad: '+p.tomo+' d</em>':''):i<2||!p.prog?'':tarde?`<em>${atraso} d de atraso</em>`:p.ok&&p.real?'<em>a tiempo</em>':'';
+    const nota=p.ent?(p.tomo!=null?'<em style="color:var(--muted)">tiempo de la entidad</em>':''):i<2||!p.prog?'':tarde?`<em>${atraso} d de atraso</em>`:p.ok&&p.real?'<em>a tiempo</em>':'';
     const k={'Levantamiento':'rev','OS / contrato':'os','Inicio del servicio':'ini','Revisión':'rev','Conformidad':'conf','Factura':'fac','Pago':'pag'}[p.t]||'ent:'+(i-2);
-    return li(est,p.ok?'✓':i+1,'',v+nota,k); }).join('');
+    return li(est,p.ok?'✓':i+1,'',v+nota,k,i&&P[i-1].ok&&p.ok?entre(P[i-1].real,p.real):''); }).join('');
   return `<div class="tlw"><div class="tl-f"><span class="tl-n">Programado</span><ol class="tl">${prog}</ol></div><div class="tl-f"><span class="tl-n">Real</span><ol class="tl tl-r">${real}</ol></div></div><div class="sub" style="font-size:11.5px">Haz clic en un círculo para anotar o corregir su fecha.</div><div class="tl-ed"></div>`;
 }
 /* plazo para levantar una observación: el que dé la entidad; si no se anotó, 7 días */
