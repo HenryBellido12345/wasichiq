@@ -743,9 +743,13 @@
       <button class="tbtn" type="button" id="regNo">Limpiar</button>
     </form>
   </div></div>
-  <aside id="regVista" class="hidden" aria-label="Vista previa de la carta"><div class="rv-t">Vista previa <span id="regVistaPag"></span></div><div id="regVistaMarco"><div id="regHoja"></div></div></aside>
+  <aside id="regVista" class="hidden" aria-label="Vista previa de la carta"><div class="rv-t" >Vista previa <span id="regVistaPag"></span> · <span id="regVistaAyuda">clic en la hoja para agrandar</span></div><div id="regVistaMarco" role="button" tabindex="0" title="Agrandar o cerrar la vista previa"><div id="regHoja"></div></div></aside>
   <style>
     #regVista{margin:0 0 14px}
+    #regVistaMarco{cursor:zoom-in}
+    #regVista.grande{position:fixed;inset:0;width:auto;max-width:none;max-height:none;overflow:auto;margin:0;padding:16px;z-index:60;background:rgba(0,0,0,.72)}
+    #regVista.grande .rv-t{color:#fff;text-align:center}
+    #regVista.grande #regVistaMarco{max-width:900px;cursor:zoom-out}
     #regVista .rv-t{font-size:12px;font-weight:600;margin-bottom:6px;color:var(--muted)}
     #regVistaMarco{max-width:640px;margin:0 auto}
     #regHoja{width:794px;min-height:1123px;box-sizing:border-box;position:relative;padding:170px 94px 94px;background:#fff;color:#000;font:14.67px/1.22 Calibri,Carlito,Arial,sans-serif;box-shadow:0 2px 14px rgba(0,0,0,.18);text-align:left;overflow-wrap:break-word}
@@ -2821,11 +2825,17 @@ function regVista(){
     p('Atentamente,')+E+E+E+p('_____________________________')+p('Gerente General')+
     '<div class="rv-pie">Ingeniería que resuelve</div>';
   const hoja=el('regHoja'), ancho=el('regVistaMarco').clientWidth;
-  if(ancho) hoja.style.zoom=Math.min(1,ancho/794);
+  if(ancho) hoja.style.zoom=Math.min(1.15,ancho/794);
   const largo=hoja.scrollHeight>1123;
   if(largo) hoja.insertAdjacentHTML('beforeend','<div class="rv-corte"></div>');
   el('regVistaPag').textContent=largo?'· pasa a una segunda hoja (línea roja)':'';
 }
+function regVistaGrande(si){
+  el('regVista').classList.toggle('grande',si); el('regVistaAyuda').textContent=si?'clic o Esc para cerrar':'clic en la hoja para agrandar'; regVista();
+}
+el('regVista').addEventListener('click',()=>regVistaGrande(!el('regVista').classList.contains('grande')));
+el('regVistaMarco').addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); regVistaGrande(!el('regVista').classList.contains('grande')); } });
+addEventListener('keydown',e=>{ if(e.key==='Escape'&&el('regVista').classList.contains('grande')) regVistaGrande(false); });
 ['input','change','click'].forEach(e=>el('regForm').addEventListener(e,()=>setTimeout(regVista)));
 addEventListener('resize',()=>{ if(el('regVista').offsetParent) regVista(); });
 addEventListener('hashchange',()=>setTimeout(regVista,50));
