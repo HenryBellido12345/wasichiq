@@ -1607,7 +1607,7 @@ function renderC(){
         <button class="del" data-act="delC" data-c="${ci}" title="Eliminar consultoría">×</button>
       </div>
       <div${cerrado?' class="hidden"':''}><div class="sub" style="font-size:11.5px;padding:4px 14px 0">${gestionLista(c)?'<span style="color:var(--green);font-weight:600">✓ En ② Experiencia</span> · todos los entregables tienen conformidad':'Pasará sola a ② Experiencia cuando todos sus entregables tengan fecha de conformidad'}</div>
-      ${lineaT(c)}<div style="padding:2px 14px">${c.entregables.map((e,ei)=>reqBloque(e,ci,ei,deadline(e,ctIni),'Contenido · '+(esc(e.desc)||'Entregable '+(ei+1)))).join('')}</div><details class="gd" data-gd="${esc(c.id)}"${gOpen.has(String(c.id))?' open':''}><summary>Ver o editar datos, entregables y costos</summary>
+      ${lineaT(c)}<div style="padding:2px 14px">${c.entregables.map((e,ei)=>reqResumen(e,ci,ei,deadline(e,ctIni))).join('')}</div><details class="gd" data-gd="${esc(c.id)}"${gOpen.has(String(c.id))?' open':''}><summary>Ver o editar datos, entregables y costos</summary>
       <div class="ccard-b">
         <div class="cmeta" style="border-bottom:1px dotted var(--hair);margin-bottom:10px;padding-bottom:10px">
           <div class="mf"><label>Contrato N°</label><input class="cnum" data-c="${ci}" data-f="contrato.numero" value="${esc(ct.numero||'')}" placeholder="—"></div>
@@ -1776,6 +1776,17 @@ function reqGantt(e,ci,ei,a){
     +'<div style="position:relative">'+filas+reqFlechas(l,P,total,cols)+'</div>'
     +'<div style="margin-top:4px;color:'+(plazo&&fin>plazo?'var(--red)':'var(--muted)')+'">'+(fin?'Lo programado termina el <b>'+dia(fin)+'</b>':'Escribe los días de cada parte y de cuál depende: las barras aparecen solas')+(plazo?' · plazo de la orden: '+plazo+' días ('+dia(plazo)+', línea roja)'+(fin>plazo?' · se pasa '+(fin-plazo)+' d':''):'')+'</div></div></div>';
 }
+/* en Consultorías solo va el resumen: el cronograma completo se trabaja en «Contratos y plazos» */
+function reqResumen(e,ci,ei,dl){
+  const l=reqHojas(e.requisitos||[]), ok=l.filter(x=>x.ok).length, ct=state.consultancies[ci].contrato||{}, d0=parseD(e.fechaInicio||ct.inicio), plazo=+(e.diasEntrega||ct.dias)||0;
+  const P=reqPlan(e.requisitos||[]), fin=Math.max(0,...(e.requisitos||[]).map(x=>P[x.id]&&P[x.id].fin||0)), pasa=plazo&&fin>plazo?fin-plazo:0;
+  const txt=l.length?reqPct(l)+' % ('+ok+' de '+l.length+' listo)'+(d0&&fin?' · lo programado termina el '+fmtDO(addDays(d0,fin)):''):'sin programar';
+  return '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:6px 0;font-size:12.5px"><b>Cronograma'+(state.consultancies[ci].entregables.length>1?' · '+(esc(e.desc)||'Entregable '+(ei+1)):'')+':</b><span>'+txt+(dl?' · vence '+fmtDO(dl):'')+'</span>'+
+    (pasa?'<span style="color:var(--red);font-weight:600">se pasa '+pasa+' d</span>':'')+'<button type="button" class="tbtn" data-vercron="'+ci+'" data-e="'+ei+'">Ver cronograma →</button></div>';
+}
+el('cwrap').addEventListener('click',ev=>{ const b=ev.target.closest('button[data-vercron]'); if(!b) return;
+  const ci=b.dataset.vercron, c=state.consultancies[ci]; pOpen.add(String(c.id)); el('tab-p').click(); renderPlazos();
+  const n=el('pwrap').querySelector('[data-req="new"][data-c="'+ci+'"][data-e="'+b.dataset.e+'"]'); if(n) n.closest('.obs').scrollIntoView({block:'start'}); });
 function reqBloque(e,ci,ei,dl,titulo){
   const l=reqHojas(e.requisitos||[]), ok=l.filter(x=>x.ok).length, a=`data-c="${ci}" data-e="${ei}"`, q=dl?daysB(today(),dl):null;
   const falta=l.length-ok, alerta=falta&&!parseD(e.fechaEnt)&&q!==null&&q<=7, pct=reqPct(l);
