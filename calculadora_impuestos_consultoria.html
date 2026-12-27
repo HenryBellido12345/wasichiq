@@ -1983,7 +1983,7 @@ function compute(){
 }
 
 /* ---------- tablero gerencial ---------- */
-function renderDash(){
+function renderPanelFin(){
   const r=compute();
   let contratado=0,conforme=0,facturado=0,cobrado=0;
   const counts={conf:0,revision:0,enplazo:0,porvencer:0,vencido:0,nofecha:0};
@@ -2124,7 +2124,7 @@ function paint(){
       <td>${x.e.mes||'—'}</td><td class="num">${f.format(+x.e.ingreso||0)}</td>
       <td class="l"><span class="sem" style="background:${s.c[0]};color:${s.c[1]}">${s.txt}</span></td></tr>`;
   }).join('')||`<tr><td class="l" colspan="5" style="color:var(--muted)">Sin entregables.</td></tr>`;
-  renderDash();
+  renderPanelFin();
   autosave();
 }
 
