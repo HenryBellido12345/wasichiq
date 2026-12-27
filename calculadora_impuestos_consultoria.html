@@ -535,6 +535,8 @@
 .xstatus-done{background:var(--green-soft);color:var(--green)}
 .xstatus-pend{background:var(--gold-soft);color:var(--gold)}
 @media(max-width:680px){.xevent{grid-template-columns:90px 1fr auto}.xadd-form{grid-template-columns:1fr 1fr}}
+  td.mesanio>div{display:flex;gap:4px;width:150px}
+  td.mesanio select.sl{width:auto;min-width:0;flex:1 1 0}
 </style>
 </head>
 <body>
@@ -765,7 +767,9 @@
     @media (min-width:1700px){
       #regVista{position:fixed;z-index:5;top:12px;right:14px;width:calc((100vw - 1020px)/2 - 36px);max-width:560px;max-height:calc(100vh - 24px);overflow:auto;margin:0}
     }
-  </style>
+    td.mesanio>div{display:flex;gap:4px;width:150px}
+  td.mesanio select.sl{width:auto;min-width:0;flex:1 1 0}
+</style>
   <div id="regOut"></div>
 </div>
 
@@ -1581,7 +1585,7 @@ function renderC(){
       <td><button class="del" data-act="delE" data-c="${ci}" data-e="${ei}" title="Quitar">×</button></td></tr>`;}).join('');
     const cost=c.costos.map((k,ki)=>`<tr>
       <td class="l"><input class="txt" data-c="${ci}" data-k="${ki}" data-f="desc" value="${esc(k.desc)}" placeholder="Costo directo"></td>
-      <td style="white-space:nowrap">${mesSel(k.mes,`data-c="${ci}" data-k="${ki}" data-f="mes"`)} ${anioSel(k.anio,`data-c="${ci}" data-k="${ki}"`)}</td>
+      <td class="mesanio"><div>${mesSel(k.mes,`data-c="${ci}" data-k="${ki}" data-f="mes"`)} ${anioSel(k.anio,`data-c="${ci}" data-k="${ki}"`)}</div></td>
       <td><div class="cell"><span class="pp">S/</span><input type="text" inputmode="decimal" class="money-inp" data-c="${ci}" data-k="${ki}" data-f="monto" value="${fmtMoney(k.monto)}"></div></td>
       <td class="l">${compSel(k.comp||'Factura',`data-c="${ci}" data-k="${ki}" data-f="comp"`)}</td>
       <td><button class="del" data-act="delK" data-c="${ci}" data-k="${ki}" title="Quitar">×</button></td></tr>`).join('');
@@ -1638,7 +1642,7 @@ function renderG(){
       <td class="l"><select class="sl" data-g="${gi}" data-f="tipo"><option value="ingreso"${g.tipo==='ingreso'?' selected':''}>Ingreso</option><option value="egreso"${g.tipo==='egreso'?' selected':''}>Egreso</option></select></td>
       <td class="l"><input class="txt" data-g="${gi}" data-f="desc" value="${esc(g.desc)}" placeholder="Descripción"></td>
       <td class="l"><select class="sl" data-g="${gi}" data-f="cid" style="width:180px"><option value="">General</option>${state.consultancies.map((c,i)=>`<option value="${esc(c.id)}"${String(g.cid||'')===String(c.id)?' selected':''} title="${esc(c.nombre)}">${esc('Proyecto '+(i+1)+' · '+(regOS(c)?'OS '+regOS(c):c.nombre||''))}</option>`).join('')}</select></td>
-      <td style="white-space:nowrap">${mesSel(g.mes,`data-g="${gi}" data-f="mes"`)} ${anioSel(g.anio,`data-g="${gi}"`)}</td>
+      <td class="mesanio"><div>${mesSel(g.mes,`data-g="${gi}" data-f="mes"`)} ${anioSel(g.anio,`data-g="${gi}"`)}</div></td>
       <td><div class="cell"><span class="pp">S/</span><input type="text" inputmode="decimal" class="money-inp" data-g="${gi}" data-f="monto" value="${fmtMoney(g.monto)}"></div></td>
       <td class="l">${right}</td>
       <td><button class="del" data-act="delG" data-g="${gi}" title="Quitar">×</button></td></tr>`);
@@ -2589,7 +2593,9 @@ function exportPDF(){
   table{border-collapse:collapse;width:100%;margin-bottom:4px}th,td{border:1px solid #C7D1CF;padding:4px 7px;text-align:left;vertical-align:top}
   th{background:#EEF2F1;font-size:11px}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
   tr.tot td{font-weight:bold;background:#F4F7F6}.note{color:#586A6F;font-size:10px;margin:10px 0 0}
-  @media print{body{margin:12mm}h2{page-break-after:avoid}table{page-break-inside:auto}tr{page-break-inside:avoid}}</style></head><body>
+  @media print{body{margin:12mm}h2{page-break-after:avoid}table{page-break-inside:auto}tr{page-break-inside:avoid}}  td.mesanio>div{display:flex;gap:4px;width:150px}
+  td.mesanio select.sl{width:auto;min-width:0;flex:1 1 0}
+</style></head><body>
   <h1>${esc(state.empresa.nombre||'(empresa)')}</h1>
   <div class="sub">RUC ${esc(state.empresa.ruc||'—')} · Resumen para contabilidad · Generado ${fecha}</div>
   <h2>Estado de resultados del año (neto, sin IGV)</h2>${pyl}
