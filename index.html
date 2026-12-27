@@ -2785,7 +2785,7 @@ function regAjustar(){
   setTimeout(()=>regVista());
 }
 function regLimpiar(){
-  regEdit=null; const fm=el('regForm'); fm.reset(); REG_LIBRES.forEach(k=>fm.elements[k].dataset.auto='1'); fm.elements.fecha.value=todayISO(); el('regTit').textContent='Nuevo documento'; regAjustar();
+  regEdit=null; const fm=el('regForm'); delete fm.elements.asunto.dataset.nom; fm.reset(); REG_LIBRES.forEach(k=>fm.elements[k].dataset.auto='1'); fm.elements.fecha.value=todayISO(); el('regTit').textContent='Nuevo documento'; regAjustar();
 }
 function regInicio(){
   el('regForm').elements.cid.innerHTML=state.consultancies.map(c=>`<option value="${esc(c.id)}">${esc(regGrupo({tipo:'OS',cid:c.id}))}</option>`).join('');
@@ -2806,6 +2806,13 @@ function regPintar(){
       return `<tr><td class="l" style="white-space:nowrap">${d.fecha?fmtD(d.fecha):'—'}</td><td class="l">${d.sentido==='enviado'?'↗ Enviado':'↘ Recibido'}</td><td class="l"><b>${esc(d.numero)}</b><br><span style="color:var(--muted)">${esc(d.asunto)}</span></td><td class="l" style="white-space:nowrap">${v?'vence '+fmtDO(v):''}</td><td class="l">${d.estado==='pendiente'?'<b style="color:var(--gold)">Pendiente</b>':'Atendido'}</td><td class="l" style="white-space:nowrap">${safeUrl(d.enlace)?`<a class="lnk" href="${esc(safeUrl(d.enlace))}" target="_blank" rel="noopener">↗</a> `:''}${d.carta?`<button type="button" class="tbtn" data-dword="${d.id}">Word</button> <button type="button" class="tbtn" data-ddrv="${d.id}">Drive</button> `:''}<button type="button" class="tbtn" data-ded="${d.id}">Editar</button> <button type="button" class="del" data-ddel="${d.id}" title="Borrar">×</button></td></tr>`; }).join('')
   }</tbody></table></div></div>`).join('')||'<p class="hint">Aún no hay documentos registrados.</p>';
 }
+/* al escribir el asunto de una carta nueva de una orden, se completa con el nombre del servicio tal como figura (una sola vez: si se borra, se respeta) */
+el('regForm').elements.asunto.addEventListener('change',()=>{
+  const f=el('regForm').elements, a=f.asunto, nom=regCorto().trim(), t=a.value.trim();
+  if(!t){ delete a.dataset.nom; return; }
+  if(regEdit!==null||!nom||el('regCarta').classList.contains('hidden')||a.dataset.nom===nom||t.toLowerCase().includes(nom.toLowerCase())) return;
+  a.value=t.replace(/[\s:.,-]+$/,'')+': '+nom; a.dataset.nom=nom;
+});
 /* vista previa: imita la hoja que genera cartaDocx */
 function regVista(){
   const f=el('regForm').elements, caja=el('regVista'), ver=!el('regCarta').classList.contains('hidden');
