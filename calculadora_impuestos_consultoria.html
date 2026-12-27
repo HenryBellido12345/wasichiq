@@ -1520,6 +1520,10 @@ el('cwrap').addEventListener('click',ev=>{
   const li=ev.target.closest('li[data-tl]'); if(li) tlAbrir(li);
 });
 el('cwrap').addEventListener('keydown',ev=>{ const li=ev.target.closest('li[data-tl]'); if(li&&(ev.key==='Enter'||ev.key===' ')){ ev.preventDefault(); tlAbrir(li); } });
+/* proyectos ocultos: se recuerda en este equipo */
+function plegados(){ try{ return JSON.parse(localStorage.getItem('wq_plegados'))||[]; }catch(_){ return []; } }
+el('cwrap').addEventListener('click',ev=>{ const b=ev.target.closest('button[data-plegar]'); if(!b) return; const id=b.dataset.plegar, l=plegados();
+  localStorage.setItem('wq_plegados',JSON.stringify(l.includes(id)?l.filter(x=>x!==id):[...l,id])); renderC(); paint(); });
 function renderC(){
   migFechas(); uniPlazo();
   const w=el('cwrap'); w.innerHTML='';
@@ -1544,14 +1548,16 @@ function renderC(){
       <td><div class="cell"><span class="pp">S/</span><input type="text" inputmode="decimal" class="money-inp" data-c="${ci}" data-k="${ki}" data-f="monto" value="${fmtMoney(k.monto)}"></div></td>
       <td class="l">${compSel(k.comp||'Factura',`data-c="${ci}" data-k="${ki}" data-f="comp"`)}</td>
       <td><button class="del" data-act="delK" data-c="${ci}" data-k="${ki}" title="Quitar">×</button></td></tr>`).join('');
-    w.insertAdjacentHTML('beforeend',`<div class="ccard">
+    const cerrado=plegados().includes(String(c.id));
+    w.insertAdjacentHTML('beforeend',`<div class="ccard" style="border-left:6px solid var(--inst);margin-bottom:22px">
       <div class="ccard-h">
-        <textarea class="cname" data-c="${ci}" data-f="nombre" rows="2" placeholder="Nombre del servicio, tal como figura en la orden o contrato" title="Haz clic para corregir el nombre" style="flex:1 1 100%;width:100%;field-sizing:content;resize:none;font:700 14.5px/1.4 inherit;font-family:inherit;color:inherit;border:1px solid transparent;border-radius:5px;background:transparent;padding:5px 7px">${esc(c.nombre)}</textarea>
+        <div style="flex:1 1 100%;display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="font-weight:700;font-size:11.5px;letter-spacing:.06em;color:var(--inst)">PROYECTO ${ci+1}</span><button type="button" class="tbtn" data-plegar="${esc(c.id)}" aria-expanded="${!cerrado}">${cerrado?'▼ Mostrar':'▲ Ocultar'}</button></div>
+        <textarea class="cname" data-c="${ci}" data-f="nombre" rows="2" placeholder="Nombre del servicio, tal como figura en la orden o contrato" title="Haz clic para corregir el nombre" style="flex:1 1 100%;width:100%;field-sizing:content;resize:none;font-family:inherit;font-weight:700;font-size:15px;line-height:1.4;color:inherit;border:1px solid transparent;border-radius:5px;background:transparent;padding:5px 7px">${esc(c.nombre)}</textarea>
         <input class="cclient" data-c="${ci}" data-f="cliente" value="${esc(c.cliente)}" placeholder="Cliente">
         <span class="csum"><span>Ing. neto <b id="ci_${ci}">—</b></span><span>Costo neto <b id="ck_${ci}">—</b></span><span title="IGV de compras recuperable como crédito fiscal">IGV créd. <b id="cg_${ci}">—</b></span><span>Margen <b class="pos" id="cm_${ci}">—</b></span></span>
         <button class="del" data-act="delC" data-c="${ci}" title="Eliminar consultoría">×</button>
       </div>
-      <div class="sub" style="font-size:11.5px;padding:4px 14px 0">${gestionLista(c)?'<span style="color:var(--green);font-weight:600">✓ En ② Experiencia</span> · todos los entregables tienen conformidad':'Pasará sola a ② Experiencia cuando todos sus entregables tengan fecha de conformidad'}</div>
+      <div${cerrado?' class="hidden"':''}><div class="sub" style="font-size:11.5px;padding:4px 14px 0">${gestionLista(c)?'<span style="color:var(--green);font-weight:600">✓ En ② Experiencia</span> · todos los entregables tienen conformidad':'Pasará sola a ② Experiencia cuando todos sus entregables tengan fecha de conformidad'}</div>
       ${lineaT(c)}<div style="padding:2px 14px">${c.entregables.map((e,ei)=>reqBloque(e,ci,ei,deadline(e,ctIni),'Contenido · '+(esc(e.desc)||'Entregable '+(ei+1)))).join('')}</div><details class="gd" data-gd="${esc(c.id)}"${gOpen.has(String(c.id))?' open':''}><summary>Ver o editar datos, entregables y costos</summary>
       <div class="ccard-b">
         <div class="cmeta" style="border-bottom:1px dotted var(--hair);margin-bottom:10px;padding-bottom:10px">
@@ -1571,7 +1577,7 @@ function renderC(){
         <table class="t"><thead><tr><th class="l">Descripción</th><th style="width:64px">Mes</th><th style="width:120px" title="Lo que pagas; para Factura incluye IGV">Monto (total)</th><th class="l" style="width:175px">Comprobante</th><th style="width:28px"></th></tr></thead><tbody>${cost}</tbody></table>
         <p class="note" style="margin-top:6px">Pon el <b>monto total</b> de cada costo (lo que efectivamente pagas). Según el comprobante: <b>Factura</b> → incluye IGV, y ese IGV es <b>crédito fiscal</b> (se descuenta de tu IGV a pagar), por lo que solo el <b>neto</b> resta a tu utilidad. <b>Recibo por honorarios</b> → sin IGV, va completo (si supera S/ 1,500 retienes 8% de 4ta). <b>Otro / sin crédito</b> → va completo y no recuperas IGV.</p>
         <button class="addmini" data-act="addK" data-c="${ci}">+ Costo / subcontrato</button>
-      </div></details></div>`);
+      </div></details></div></div>`);
   });
   w.querySelectorAll('details[data-gd]').forEach(d=>d.addEventListener('toggle',()=>{ d.open?gOpen.add(d.dataset.gd):gOpen.delete(d.dataset.gd); }));
 }
