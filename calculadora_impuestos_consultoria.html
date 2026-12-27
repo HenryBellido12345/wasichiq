@@ -1714,6 +1714,15 @@ function reqPlan(l){ const A=reqArbol(l), m={}, curso=new Set();
     else if(+x.dias>0){ const ini=Math.max(0,...prev.map(p=>p.fin)); r={ini,fin:ini+ +x.dias}; }
     curso.delete(x.id); return m[x.id]=r; };
   l.forEach(calc); return m; }
+/* flechas de precedencia: un SVG sobre la columna de barras (x en %, y en px; filas de 21 px) */
+function reqFlechas(l,P,total,cols){
+  const x=d=>(d/total*100).toFixed(2)+'%'; let s='';
+  l.forEach((t,j)=>(t.dep||[]).forEach(id=>{ const i=l.findIndex(z=>z.id===id), p=i>=0&&P[id], q=P[t.id]; if(!p||!q) return;
+    const y1=i*21+10, baja=j>i, y2=j*21+(baja?4:16), x2=x(q.ini);
+    s+='<line x1="'+x(p.fin)+'" y1="'+y1+'" x2="'+x2+'" y2="'+y1+'"/><line x1="'+x2+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'"/>'
+      +'<svg x="'+x2+'" y="'+y2+'" overflow="visible"><path d="M-3.5 '+(baja?-6:6)+'L3.5 '+(baja?-6:6)+'L0 0Z" stroke="none"/></svg>'; }));
+  return s?'<div style="'+cols+';position:absolute;left:0;right:0;top:0;pointer-events:none;align-items:start"><svg width="100%" height="'+l.length*21+'" style="grid-column:5;overflow:visible" stroke="#4a5752" fill="#4a5752" stroke-width="1.2">'+s+'</svg></div>':'';
+}
 function reqGantt(e,ci,ei,a){
   const l=e.requisitos||[]; if(!l.length) return '';
   const c=state.consultancies[ci], ct=c.contrato||{}, d0=parseD(e.fechaInicio||ct.inicio), plazo=+(e.diasEntrega||ct.dias)||0;
@@ -1737,7 +1746,7 @@ function reqGantt(e,ci,ei,a){
       +'<span style="display:flex;gap:2px">'+b('arr','Subir','▲')+b('abj','Bajar','▼')+b('niv',reqNiv(x)===2?'Pasar a nivel 1':'Pasar a nivel 2',reqNiv(x)===2?'◄':'►')+b('del','Quitar','×')+'</span></div>'; }).join('');
   return '<div style="overflow-x:auto"><div style="min-width:680px;font-size:12px;line-height:1.2">'
     +'<div style="'+cols+';color:var(--muted);font-size:10.5px;text-transform:uppercase"><span>N°</span><span>Actividad</span><span>Días</span><span title="Números que deben terminar antes, por ejemplo 2.1, 2.3">Depende de</span><span style="display:flex;justify-content:space-between"><span>'+dia(0)+'</span><span>'+dia(Math.round(total/2))+'</span><span>'+dia(total)+'</span></span><span>Estado</span><span></span></div>'
-    +filas
+    +'<div style="position:relative">'+filas+reqFlechas(l,P,total,cols)+'</div>'
     +'<div style="margin-top:4px;color:'+(plazo&&fin>plazo?'var(--red)':'var(--muted)')+'">'+(fin?'Lo programado termina el <b>'+dia(fin)+'</b>':'Escribe los días de cada parte y de cuál depende: las barras aparecen solas')+(plazo?' · plazo de la orden: '+plazo+' días ('+dia(plazo)+', línea roja)'+(fin>plazo?' · se pasa '+(fin-plazo)+' d':''):'')+'</div></div></div>';
 }
 function reqBloque(e,ci,ei,dl,titulo){
